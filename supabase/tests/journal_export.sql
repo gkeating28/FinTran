@@ -260,7 +260,7 @@ select pg_temp.act_as('owner');
 select pg_temp.expect_error(
   format($sql$insert into public.accounting_settings (tenant_id, organisation_id, receivables_gl_code_id) values (%L, %L, %L)$sql$,
     current_setting('test.tenant'), current_setting('test.org'), (select id from public.gl_codes where organisation_id = current_setting('test.org2')::uuid and code = '9999')),
-  'set_system_role', 'writing an account directly');
+  'does not exist', 'writing an account into the settings, which no longer holds them');
 select pg_temp.expect_error(
   format($sql$select public.set_system_role(%L, 'rounding', %L)$sql$,
     current_setting('test.org'), (select id from public.gl_codes where organisation_id = current_setting('test.org2')::uuid and code = '9999')),
@@ -276,8 +276,8 @@ select pg_temp.eq('nothing was marked by the refused batch', (select count(*) fr
 select public.set_system_role(current_setting('test.org')::uuid, 'vat_input', pg_temp.id_of('gl_codes', '1300'));
 select public.set_system_role(current_setting('test.org')::uuid, 'rounding', pg_temp.id_of('gl_codes', '7950'));
 select public.set_system_role(current_setting('test.org')::uuid, 'suspense', pg_temp.id_of('gl_codes', '1999'));
-select pg_temp.eq('the settings come back', (select count(*) from public.accounting_settings where receivables_gl_code_id = pg_temp.id_of('gl_codes', '1100'))::int, 1);
-select pg_temp.eq('saving the settings is in the audit log', (select count(*) from public.audit_log where table_name = 'accounting_settings' and action = 'INSERT' and organisation_id = current_setting('test.org')::uuid)::int, 1);
+select pg_temp.eq('the accounts are the roles on the GL codes', (select count(*) from public.gl_codes where organisation_id = current_setting('test.org')::uuid and system_role = 'debtors_control' and id = pg_temp.id_of('gl_codes', '1100'))::int, 1);
+select pg_temp.eq('choosing an account is in the audit log', (select count(*) from public.audit_log where table_name = 'gl_codes' and action = 'UPDATE' and row_id = pg_temp.id_of('gl_codes', '7950')::text and organisation_id = current_setting('test.org')::uuid)::int, 1);
 select pg_temp.eq('a bank account made without a GL code got one of its own',
   (select count(*) from public.bank_accounts where organisation_id = current_setting('test.org')::uuid and gl_code_id is not null)::int, 2);
 select pg_temp.eq('with the accounts set there are no problems', (select count(*) from public.journal_problems(current_setting('test.org')::uuid, '2026-12-31'))::int, 0);
@@ -468,7 +468,8 @@ select pg_temp.eq('a stored line knows its source and stage',
 -- The start date keeps older history out. A late-posted document dated before the last batch goes in the next one.
 select set_config('test.late', pg_temp.vdoc('SI', 'ACME', array[11], '2026-11-02')::text, true);
 select pg_temp.eq('a late-posted document is included', (select count(*) from public.journal_preview(current_setting('test.org')::uuid, current_date + 1) where source_id = current_setting('test.late')::uuid)::int, 3);
-update public.accounting_settings set start_date = '2026-11-10' where organisation_id = current_setting('test.org')::uuid;
+insert into public.accounting_settings (tenant_id, organisation_id, start_date) values (current_setting('test.tenant')::uuid, current_setting('test.org')::uuid, '2026-11-10')
+on conflict (organisation_id) do update set start_date = excluded.start_date;
 select pg_temp.eq('the start date leaves it out', (select count(*) from public.journal_preview(current_setting('test.org')::uuid, current_date + 1) where source_id = current_setting('test.late')::uuid)::int, 0);
 update public.accounting_settings set start_date = null where organisation_id = current_setting('test.org')::uuid;
 

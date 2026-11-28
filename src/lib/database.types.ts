@@ -467,53 +467,32 @@ export type Database = {
         Row: {
           created_at: string
           created_by: string | null
-          exchange_gl_code_id: string | null
           id: string
           organisation_id: string
-          payables_gl_code_id: string | null
-          receivables_gl_code_id: string | null
-          rounding_gl_code_id: string | null
           start_date: string | null
-          suspense_gl_code_id: string | null
           tenant_id: string
           updated_at: string
           updated_by: string | null
-          vat_purchases_gl_code_id: string | null
-          vat_sales_gl_code_id: string | null
         }
         Insert: {
           created_at?: string
           created_by?: string | null
-          exchange_gl_code_id?: string | null
           id?: string
           organisation_id: string
-          payables_gl_code_id?: string | null
-          receivables_gl_code_id?: string | null
-          rounding_gl_code_id?: string | null
           start_date?: string | null
-          suspense_gl_code_id?: string | null
           tenant_id: string
           updated_at?: string
           updated_by?: string | null
-          vat_purchases_gl_code_id?: string | null
-          vat_sales_gl_code_id?: string | null
         }
         Update: {
           created_at?: string
           created_by?: string | null
-          exchange_gl_code_id?: string | null
           id?: string
           organisation_id?: string
-          payables_gl_code_id?: string | null
-          receivables_gl_code_id?: string | null
-          rounding_gl_code_id?: string | null
           start_date?: string | null
-          suspense_gl_code_id?: string | null
           tenant_id?: string
           updated_at?: string
           updated_by?: string | null
-          vat_purchases_gl_code_id?: string | null
-          vat_sales_gl_code_id?: string | null
         }
         Relationships: []
       }
@@ -1708,6 +1687,7 @@ export type Database = {
           debit: number
           department_code: string | null
           description: string
+          entry_id: string | null
           id: number
           journal_date: string
           journal_number: string
@@ -1732,6 +1712,7 @@ export type Database = {
           debit: number
           department_code?: string | null
           description: string
+          entry_id?: string | null
           id?: number
           journal_date: string
           journal_number: string
@@ -1756,6 +1737,7 @@ export type Database = {
           debit?: number
           department_code?: string | null
           description?: string
+          entry_id?: string | null
           id?: number
           journal_date?: string
           journal_number?: string
