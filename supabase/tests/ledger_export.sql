@@ -279,6 +279,11 @@ select pg_temp.eq('a line with no description takes its entry''s',
   (select count(*) from public.journal_preview(current_setting('test.org')::uuid, '2026-11-14') where journal_date = '2026-11-14' and description is null)::int, 0);
 select set_config('test.batch3', public.create_journal_batch(current_setting('test.org')::uuid, '2026-11-14')::text, true);
 select pg_temp.eq('the batch with those journals was made', (select number from public.journal_batches where id = current_setting('test.batch3')::uuid), 3);
+-- The reversal of a journal whose lines have no description is still marked as one, whatever reason was typed for it.
+select public.reverse_journal((select id from public.journal_entries where organisation_id = current_setting('test.org')::uuid and source_type = 'manual'
+  and entry_date = '2026-11-14' order by entry_number limit 1), '2026-11-14', 'Typed reason');
+select pg_temp.eq('a bare reversed line says it is a reversal',
+  (select string_agg(distinct description, ',') from public.journal_preview(current_setting('test.org')::uuid, '2026-11-14') where stage = 'reversal'), 'Reversal: Typed reason');
 
 -- A document with two VAT rates puts its VAT lines in the same order each time.
 select set_config('test.two', pg_temp.doc('SI', 'ACME', jsonb_build_array(pg_temp.line(100, 'S23', '4000'), pg_temp.line(100, 'S135', '4100')), '2026-11-15')::text, true);

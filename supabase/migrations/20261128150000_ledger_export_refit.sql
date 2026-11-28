@@ -148,7 +148,9 @@ as $$
          end,
          -- A line may have no description of its own, and a batch line needs one, so the entry's description stands in for it.
          case when n.is_reversal
-              then case when nullif(btrim(l.description), '') is not null then 'Reversal: ' || l.description else n.entry_description end
+              then case when nullif(btrim(l.description), '') is not null then 'Reversal: ' || l.description
+                        when n.entry_description like 'Reversal: %' then n.entry_description
+                        else 'Reversal: ' || n.entry_description end
               else coalesce(nullif(btrim(l.description), ''), n.entry_description)
          end,
          l.debit, l.credit,
