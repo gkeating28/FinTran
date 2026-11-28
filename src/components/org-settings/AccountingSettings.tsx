@@ -92,7 +92,7 @@ export function AccountingView({
           </p>
         </div>
       ) : null}
-      <form className={`${recordStyles.layout} ${tab.section}`} action={saveAccountingSettings} autoComplete="off">
+      <form id="accounting-settings" className={`${recordStyles.layout} ${tab.section}`} action={saveAccountingSettings} autoComplete="off">
         <input type="hidden" name="organisation_id" value={organisationId} />
         <p className={`${recordStyles.sectionHeading} ${slot("left", 1)}`}>Control and VAT accounts</p>
         <p className={`${recordStyles.sectionHeading} ${slot("right", 1)}`}>Other accounts and the start date</p>
@@ -104,11 +104,6 @@ export function AccountingView({
             <QuietInput type="date" name="start_date" defaultValue={settings.startDate} />
           </label>
           <p className={tab.help}>Nothing dated before this is exported. Leave it blank to export all history.</p>
-        </div>
-        <div className={tab.footer}>
-          <button className={styles.primary} type="submit">
-            Save
-          </button>
         </div>
       </form>
       {ledger ? <LedgerPanel organisationId={organisationId} settings={ledger} role={role} isCurrent={isCurrent} /> : null}

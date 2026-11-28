@@ -4,12 +4,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { QuietInput } from "@/components/QuietField";
-import { saveLedgerSettings, switchLedgerMode } from "@/lib/ledger-actions";
+import { switchLedgerMode } from "@/lib/ledger-actions";
 import type { LedgerSettings } from "@/lib/ledger-data";
 import tab from "@/components/org-settings/SettingsTab.module.css";
 import styles from "@/components/OpsPage.module.css";
 import recordStyles from "@/components/RecordForm.module.css";
 import { exact, slot } from "@/components/recordForm";
+
+/** The Accounting form. The ledger fields below belong to it, so the one Save of the edit screen saves them too. */
+const ACCOUNTING_FORM = "accounting-settings";
 
 function dayBefore(date: string) {
   return new Date(new Date(`${date}T00:00:00Z`).getTime() - 86_400_000).toISOString().slice(0, 10);
@@ -53,14 +56,6 @@ export default function LedgerPanel({
   const target = settings.mode === "book" ? "feed" : "book";
   const blockers = modeBlockers(settings, target, organisationId);
 
-  async function save() {
-    setPending(true);
-    const result = await saveLedgerSettings(organisationId, { startDate, lockExported });
-    setPending(false);
-    setMessage(result.ok ? { tone: "notice", text: result.message ?? "Saved." } : { tone: "alert", text: result.error });
-    if (result.ok) router.refresh();
-  }
-
   async function switchMode() {
     setPending(true);
     const result = await switchLedgerMode(organisationId, target, reason);
@@ -85,12 +80,13 @@ export default function LedgerPanel({
         <div className={tab.dateRow}>
           <label className={recordStyles.fixed} style={exact("11rem")}>
             Go-live date
-            <QuietInput type="date" name="ledger_start_date" value={startDate} disabled={settings.openingPosted} onChange={(event) => setStartDate(event.target.value)} />
+            <QuietInput type="date" name="ledger_start_date" form={ACCOUNTING_FORM} value={startDate} disabled={settings.openingPosted} onChange={(event) => setStartDate(event.target.value)} />
           </label>
           <p className={tab.help}>{settings.openingPosted ? "Fixed, because the opening balance journal is posted." : "The opening balance journal is dated the day before."}</p>
         </div>
         <label className={tab.tick}>
-          <input type="checkbox" name="lock_exported" checked={lockExported} onChange={(event) => setLockExported(event.target.checked)} />
+          <input type="hidden" name="ledger_present" value="1" form={ACCOUNTING_FORM} />
+          <input type="checkbox" name="lock_exported" form={ACCOUNTING_FORM} checked={lockExported} onChange={(event) => setLockExported(event.target.checked)} />
           Lock exported periods
           <small>
             Refuses a new posting dated on or before the last export{settings.exportedThrough ? ` (${settings.exportedThrough})` : ""}. A void is never refused.
@@ -107,11 +103,6 @@ export default function LedgerPanel({
                 : "Open this organisation from the menu to post it."}{" "}
           {!settings.openingPosted && settings.startDate && isCurrent ? <Link href="/reports/general-ledger?opening=1">Post the opening balances</Link> : null}
         </p>
-        <div className={tab.footer}>
-          <button className={styles.primary} type="button" disabled={pending} onClick={() => void save()}>
-            Save ledger settings
-          </button>
-        </div>
       </div>
       <div className={`${tab.column} ${message ? tab.columnRightBelow : tab.columnRight}`}>
         <p className={tab.note}>

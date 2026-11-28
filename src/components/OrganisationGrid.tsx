@@ -28,6 +28,13 @@ import { slot, tall } from "@/components/recordForm";
 /** The tabs of the organisation edit. Details is the organisation itself and the others are its settings. */
 export type SettingsTabId = "details" | "ask-qula" | "access-point" | "accounting";
 
+/** The form each tab's one Save button submits. The settings forms are made by the server and carry these ids. */
+const TAB_FORM_IDS: Record<Exclude<SettingsTabId, "details">, string> = {
+  "ask-qula": "ask-qula-settings",
+  "access-point": "access-point-settings",
+  accounting: "accounting-settings",
+};
+
 const SETTINGS_TABS: { id: SettingsTabId; label: string }[] = [
   { id: "details", label: "Details" },
   { id: "ask-qula", label: "Ask Qula" },
@@ -594,31 +601,28 @@ function OrganisationForm({
             <input type="hidden" name="organisation_id" value={organisation.id} />
           </form>
         </div>
-        {confirmDelete ? <DeleteOrganisationForm organisation={organisation} onClose={() => setConfirmDelete(false)} /> : null}
-        <div className={styles.modalActions}>
-          {!readOnly && organisation.role === "owner" && !confirmDelete ? (
-            <button
-              className={`${styles.danger} ${styles.actionStart}`}
-              type="button"
-              onClick={() => setConfirmDelete(true)}
-            >
-              Delete organisation
-            </button>
-          ) : null}
-          <button className={styles.quiet} type="button" onClick={onClose}>
-            {readOnly ? "Close" : "Cancel"}
+      </div>
+      {confirmDelete ? <DeleteOrganisationForm organisation={organisation} onClose={() => setConfirmDelete(false)} /> : null}
+      {/* One set of buttons for every tab. Save submits the form of the tab that is open. */}
+      <div className={styles.modalActions}>
+        {!readOnly && organisation.role === "owner" && !confirmDelete ? (
+          <button className={`${styles.danger} ${styles.actionStart}`} type="button" onClick={() => setConfirmDelete(true)}>
+            Delete organisation
           </button>
-          {readOnly ? null : (
-            <button
-              className={styles.primary}
-              type="submit"
-              form={formId}
-              disabled={pending || organisation.currencies.length === 0}
-            >
-              {pending ? "Saving…" : "Save"}
-            </button>
-          )}
-        </div>
+        ) : null}
+        <button className={styles.quiet} type="button" onClick={onClose}>
+          {readOnly || tab !== "details" ? "Close" : "Cancel"}
+        </button>
+        {readOnly ? null : (
+          <button
+            className={styles.primary}
+            type="submit"
+            form={tab === "details" ? formId : TAB_FORM_IDS[tab]}
+            disabled={tab === "details" ? pending || organisation.currencies.length === 0 : false}
+          >
+            {tab === "details" && pending ? "Saving…" : "Save"}
+          </button>
+        )}
       </div>
     </FormModal>
   );

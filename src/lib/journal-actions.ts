@@ -35,6 +35,16 @@ export async function saveAccountingSettings(formData: FormData): Promise<void> 
     if (roleError) redirect(settingsUrl(current.organisationId, "accounting", "error", roleError.message || "The accounts could not be saved."));
   }
 
+  // The ledger fields sit in the same form. A go-live date that is fixed (the opening journal is posted) is not sent.
+  if (formData.get("ledger_present")) {
+    const goLive = text(formData, "ledger_start_date");
+    if (goLive && !/^\d{4}-\d{2}-\d{2}$/.test(goLive)) redirect(settingsUrl(current.organisationId, "accounting", "error", "Enter the go-live date as a date."));
+    const patch: { lock_exported: boolean; ledger_start_date?: string | null } = { lock_exported: formData.has("lock_exported") };
+    if (formData.has("ledger_start_date")) patch.ledger_start_date = goLive || null;
+    const ledger = await supabase.from("organisation_defaults").update(patch).eq("organisation_id", current.organisationId);
+    if (ledger.error) redirect(settingsUrl(current.organisationId, "accounting", "error", ledger.error.message || "The ledger settings could not be saved."));
+  }
+
   const { error } = await supabase
     .from("accounting_settings")
     .upsert({ tenant_id: current.tenantId, organisation_id: current.organisationId, start_date: startDate || null }, { onConflict: "organisation_id" });
