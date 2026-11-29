@@ -26,20 +26,18 @@ import recordStyles from "@/components/RecordForm.module.css";
 import { slot, tall } from "@/components/recordForm";
 
 /** The tabs of the organisation edit. Details is the organisation itself and the others are its settings. */
-export type SettingsTabId = "details" | "ask-qula" | "access-point" | "accounting";
+export type SettingsTabId = "details" | "ask-qula" | "accounting";
 
 /** The form each tab's one Save button submits. The settings forms are made by the server and carry these ids. */
 const TAB_FORM_IDS: Record<Exclude<SettingsTabId, "details">, string> = {
   "ask-qula": "ask-qula-settings",
-  "access-point": "access-point-settings",
   accounting: "accounting-settings",
 };
 
 const SETTINGS_TABS: { id: SettingsTabId; label: string }[] = [
   { id: "details", label: "Details" },
   { id: "ask-qula", label: "Ask Qula" },
-  { id: "access-point", label: "Access Point" },
-  { id: "accounting", label: "Accounting" },
+  { id: "accounting", label: "Accounting and Peppol" },
 ];
 
 export type OrganisationGridRow = {

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { ACCOUNTING_ACCOUNTS, JOURNAL_COLUMNS, journalCsvRows, type BatchDownloadLine } from "@/lib/journal";
 import { requireCurrentOrganisation } from "@/lib/organisation-guard";
 import { settingsOrganisation, settingsUrl } from "@/lib/org-settings";
+import { saveAccessPoint } from "@/lib/settings-actions";
 import { createClient } from "@/lib/supabase/server";
 import type { CsvCell } from "@/lib/export/safe-cell";
 
@@ -53,6 +54,8 @@ export async function saveAccountingSettings(formData: FormData): Promise<void> 
   revalidatePath("/organisations");
   revalidatePath("/journal-export");
   revalidatePath("/gl-codes");
+  // The Access Point settings are on the same page and the same Save. It goes last because it ends in the redirect.
+  if (formData.get("ap_present")) await saveAccessPoint(formData);
   redirect(settingsUrl(current.organisationId, "accounting", "message", "Saved."));
 }
 

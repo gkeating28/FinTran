@@ -5,7 +5,6 @@ import { QuietInput } from "@/components/QuietField";
 import tab from "@/components/org-settings/SettingsTab.module.css";
 import styles from "@/components/OpsPage.module.css";
 import recordStyles from "@/components/RecordForm.module.css";
-import { slot } from "@/components/recordForm";
 
 const PROVIDERS = [
   { code: "anthropic", name: "Anthropic" },
@@ -136,85 +135,103 @@ export function AskQulaView({
           {statusText}
         </p>
       </div>
-      <form id="ask-qula-settings" className={`${recordStyles.layout} ${tab.section}`} action={saveAiSettings} autoComplete="off">
+      <form id="ask-qula-settings" action={saveAiSettings} autoComplete="off">
         <input type="hidden" name="organisation_id" value={organisationId} />
-        <p className={`${recordStyles.sectionHeading} ${slot("left", 1)}`}>Provider</p>
-        <p className={`${recordStyles.sectionHeading} ${slot("right", 1)}`}>Limits and privacy</p>
-        <div className={`${recordStyles.pair} ${slot("left", 2)}`}>
-          <label className={recordStyles.cell}>
-            Provider
-            <select name="provider" defaultValue={row.provider_code ?? "anthropic"}>
-              {PROVIDERS.map((provider) => (
-                <option key={provider.code} value={provider.code}>{provider.name}</option>
-              ))}
-            </select>
-          </label>
-          <label className={recordStyles.cell}>
-            Model
-            <QuietInput name="model" defaultValue={row.model ?? "claude-haiku-5-5"} maxLength={100} />
-          </label>
-        </div>
-        <div className={`${recordStyles.row} ${slot("left", 3)}`}>
-          <label className={recordStyles.grow}>
-            Base URL
-            <QuietInput name="baseUrl" defaultValue={row.config?.baseUrl ?? ""} />
-          </label>
-        </div>
-        <div className={`${recordStyles.row} ${slot("left", 4)}`}>
-          <label className={recordStyles.grow}>
-            API key
-            <QuietInput name="apiKey" type="password" />
-            <small className={tab.help}>{hint ? `Set, ending ${hint}. Leave it blank to keep it.` : "Write-only. It is kept encrypted and never shown again."}</small>
-          </label>
-        </div>
-        <div className={`${recordStyles.pair} ${slot("left", 5)}`}>
-          <label className={recordStyles.cell}>
-            Azure deployment
-            <QuietInput name="deployment" defaultValue={row.config?.deployment ?? ""} />
-          </label>
-          <label className={recordStyles.cell}>
-            API version
-            <QuietInput name="apiVersion" defaultValue={row.config?.apiVersion ?? ""} />
-          </label>
-        </div>
-        <div className={`${recordStyles.pair} ${slot("right", 2)}`}>
-          <label className={recordStyles.cell}>
-            Hourly limit
-            <QuietInput name="hourly" defaultValue={String(row.user_hourly_limit ?? 30)} inputMode="numeric" />
-            <small className={tab.help}>Questions each person can ask in an hour.</small>
-          </label>
-          <label className={recordStyles.cell}>
-            Monthly limit
-            <QuietInput name="monthly" defaultValue={row.organisation_monthly_limit ? String(row.organisation_monthly_limit) : ""} inputMode="numeric" />
-            <small className={tab.help}>Questions for the organisation in a month. Blank is no limit.</small>
-          </label>
-        </div>
-        <div className={`${tab.column} ${slot("right", 3)} ${tab.spanRows}`}>
-          <label className={tab.tick}>
-            <input type="checkbox" name="notice" defaultChecked={Boolean(row.data_notice_accepted_at)} />
-            Questions, and the organisation&apos;s data needed to answer them, will be sent to {providerName}. Check this meets your data protection obligations.
-          </label>
-          <AskQulaLogFields logAnswers={Boolean(row.log_answers)} retentionDays={row.answer_retention_days ?? 30} />
-          <label className={tab.tick}>
-            <input type="checkbox" name="enabled" defaultChecked={row.enabled} />
-            Enable
-          </label>
-          <label className={tab.tick}>
-            <input type="checkbox" name="actionsEnabled" defaultChecked={Boolean(row.actions_enabled)} />
-            Allow actions
-            <small>Ask Qula may propose posting drafts and adding customers or suppliers. Nothing happens until a person confirms. Off by default, and only available while Ask Qula is enabled.</small>
-          </label>
-        </div>
-        <div className={tab.footer}>
-          {hint ? (
-            <button className={`${styles.quiet} ${tab.footerStart}`} type="submit" form="clear-ai-key">
-              Remove key
+        <section className={tab.block}>
+          <p className={`${recordStyles.sectionHeading} ${tab.head}`}>Provider</p>
+          <div className={tab.sides}>
+            <div className={tab.side}>
+              <div className={recordStyles.pair}>
+                <label className={recordStyles.cell}>
+                  Provider
+                  <select name="provider" defaultValue={row.provider_code ?? "anthropic"}>
+                    {PROVIDERS.map((provider) => (
+                      <option key={provider.code} value={provider.code}>{provider.name}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className={recordStyles.cell}>
+                  Model
+                  <QuietInput name="model" defaultValue={row.model ?? "claude-haiku-5-5"} maxLength={100} />
+                </label>
+              </div>
+              <label className={recordStyles.cell}>
+                Base URL
+                <QuietInput name="baseUrl" defaultValue={row.config?.baseUrl ?? ""} />
+              </label>
+            </div>
+            <div className={tab.side}>
+              <label className={recordStyles.cell}>
+                API key
+                <QuietInput name="apiKey" type="password" />
+                <small className={tab.help}>{hint ? `Set, ending ${hint}. Leave it blank to keep it.` : "Write-only. It is kept encrypted and never shown again."}</small>
+              </label>
+              <div className={recordStyles.pair}>
+                <label className={recordStyles.cell}>
+                  Azure deployment
+                  <QuietInput name="deployment" defaultValue={row.config?.deployment ?? ""} />
+                </label>
+                <label className={recordStyles.cell}>
+                  API version
+                  <QuietInput name="apiVersion" defaultValue={row.config?.apiVersion ?? ""} />
+                </label>
+              </div>
+            </div>
+          </div>
+          <div className={tab.actions}>
+            {hint ? (
+              <button className={`${styles.quiet} ${tab.actionStart}`} type="submit" form="clear-ai-key">
+                Remove key
+              </button>
+            ) : null}
+            <button className={styles.quiet} type="submit" formAction={testAiConnection}>
+              Test connection
             </button>
-          ) : null}
-          <button className={styles.quiet} type="submit" formAction={testAiConnection}>
-            Test connection
-          </button>
-        </div>
+          </div>
+        </section>
+        <section className={tab.block}>
+          <p className={`${recordStyles.sectionHeading} ${tab.head}`}>Limits</p>
+          <div className={tab.sides}>
+            <div className={tab.side}>
+              <label className={recordStyles.cell}>
+                Hourly limit
+                <QuietInput name="hourly" defaultValue={String(row.user_hourly_limit ?? 30)} inputMode="numeric" />
+                <small className={tab.help}>Questions each person can ask in an hour.</small>
+              </label>
+            </div>
+            <div className={tab.side}>
+              <label className={recordStyles.cell}>
+                Monthly limit
+                <QuietInput name="monthly" defaultValue={row.organisation_monthly_limit ? String(row.organisation_monthly_limit) : ""} inputMode="numeric" />
+                <small className={tab.help}>Questions for the organisation in a month. Blank is no limit.</small>
+              </label>
+            </div>
+          </div>
+        </section>
+        <section className={tab.block}>
+          <p className={`${recordStyles.sectionHeading} ${tab.head}`}>Privacy and actions</p>
+          <div className={tab.sides}>
+            <div className={tab.side}>
+              <label className={tab.tick}>
+                <input type="checkbox" name="notice" defaultChecked={Boolean(row.data_notice_accepted_at)} />
+                Questions, and the organisation&apos;s data needed to answer them, will be sent to {providerName}. Check this meets your data protection obligations.
+              </label>
+              <AskQulaLogFields logAnswers={Boolean(row.log_answers)} retentionDays={row.answer_retention_days ?? 30} />
+            </div>
+            <div className={tab.side}>
+              <label className={tab.tick}>
+                <input type="checkbox" name="enabled" defaultChecked={row.enabled} />
+                Enable
+                <small>Turns Ask Qula on for this organisation.</small>
+              </label>
+              <label className={tab.tick}>
+                <input type="checkbox" name="actionsEnabled" defaultChecked={Boolean(row.actions_enabled)} />
+                Allow actions
+                <small>Ask Qula may propose posting drafts and adding customers or suppliers. Nothing happens until a person confirms. Off by default, and only available while Ask Qula is enabled.</small>
+              </label>
+            </div>
+          </div>
+        </section>
       </form>
       {hint ? (
         <form id="clear-ai-key" action={clearSecret}>

@@ -37,7 +37,7 @@ export async function setSecret(organisationId: string, kind: SecretKind, value:
 export async function clearSecret(formData: FormData) {
   const current = await settingsOrganisation(formData);
   const kind = text(formData, "kind") as SecretKind;
-  const tab: SettingsTab = text(formData, "tab") === "access-point" ? "access-point" : "ask-qula";
+  const tab: SettingsTab = text(formData, "tab") === "accounting" ? "accounting" : "ask-qula";
   const { error } = await (await createClient()).rpc("clear_organisation_secret", { p_organisation_id: current.organisationId, p_kind: kind });
   if (error) redirect(settingsUrl(current.organisationId, tab, "error", "The secret could not be removed."));
   redirect(settingsUrl(current.organisationId, tab, "message", "The key was removed."));
@@ -131,7 +131,7 @@ export async function testAiConnection(formData: FormData) {
 
 export async function saveAccessPoint(formData: FormData): Promise<void> {
   const current = await settingsOrganisation(formData);
-  const to = (key: "error" | "message", value: string) => settingsUrl(current.organisationId, "access-point", key, value);
+  const to = (key: "error" | "message", value: string) => settingsUrl(current.organisationId, "accounting", key, value);
   await writeAccessPoint(current.organisationId, current.tenantId, formData, null, to);
   revalidatePath("/organisations");
   redirect(to("message", "Saved."));
@@ -139,7 +139,7 @@ export async function saveAccessPoint(formData: FormData): Promise<void> {
 
 export async function testAccessPoint(formData: FormData) {
   const current = await settingsOrganisation(formData);
-  const to = (key: "error" | "message", value: string) => settingsUrl(current.organisationId, "access-point", key, value);
+  const to = (key: "error" | "message", value: string) => settingsUrl(current.organisationId, "accounting", key, value);
   const forced = text(formData, "forceFailure") === "on";
   const result = forced
     ? { ok: false, message: "The mock Access Point refused the connection." }
@@ -150,14 +150,14 @@ export async function testAccessPoint(formData: FormData) {
 
 export async function lookupParticipant(formData: FormData) {
   const current = await settingsOrganisation(formData);
-  const to = (key: "error" | "message", value: string) => settingsUrl(current.organisationId, "access-point", key, value);
+  const to = (key: "error" | "message", value: string) => settingsUrl(current.organisationId, "accounting", key, value);
   const found = await mockAccessPoint().lookupParticipant(text(formData, "scheme"), text(formData, "participant"));
   redirect(to("message", found.registered ? "That participant can receive invoices." : "That participant was not found."));
 }
 
 export async function registerParticipant(formData: FormData) {
   const current = await settingsOrganisation(formData);
-  const to = (key: "error" | "message", value: string) => settingsUrl(current.organisationId, "access-point", key, value);
+  const to = (key: "error" | "message", value: string) => settingsUrl(current.organisationId, "accounting", key, value);
   const supabase = await createClient();
   const settings = await supabase.from("access_point_settings").select("status, provider_code").eq("organisation_id", current.organisationId).maybeSingle();
   const row = settings.data as { status?: string; provider_code?: string } | null;

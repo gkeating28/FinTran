@@ -8,5 +8,5 @@ export default async function Page() {
   if (workspace.status === "signed-out") redirect("/login");
   if (workspace.status !== "ready") redirect("/");
   if (!canManage(workspace.current.role)) redirect("/admin");
-  redirect(`/organisations?edit=${workspace.current.organisationId}&tab=access-point&open=1`);
+  redirect(`/organisations?edit=${workspace.current.organisationId}&tab=accounting&open=1`);
 }
