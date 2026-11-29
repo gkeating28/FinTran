@@ -38,6 +38,16 @@ function ledgerDialog(page: Page): Locator {
   return page.getByRole("dialog").last();
 }
 
+/** Adds a line to the open journal in the line dialog: a GL code and a debit or a credit. */
+async function addJournalLine(page: Page, code: string, side: "Debit" | "Credit", amount: string) {
+  await page.getByRole("button", { name: "Add line", exact: true }).click();
+  const line = page.getByRole("dialog", { name: "Add line" });
+  await chooseByCode(line.getByRole("combobox", { name: "GL code", exact: true }), code);
+  await typeInto(line.getByLabel(side, { exact: true }), amount);
+  await line.getByRole("button", { name: "Save line", exact: true }).click();
+  await expect(line).toHaveCount(0);
+}
+
 test("flow 41: an owner sees the postings of the earlier flows in the General Ledger report and opens one, and a member does not", async ({ browser, page }) => {
   test.setTimeout(120_000);
   await signIn(page, "owner");
@@ -98,14 +108,17 @@ test("flow 42: an owner posts a manual journal, reverses it, and saves and delet
   const form = ledgerDialog(page);
   await expect(form.locator("form#manual-journal")).toBeVisible();
   await typeInto(form.locator('input[name="journal_description"]'), "Flow42 accrual");
-  await chooseByCode(form.getByRole("combobox", { name: "GL code, line 1" }), "6000");
-  await typeInto(form.getByLabel("Debit, line 1"), "77.25");
-  await chooseByCode(form.getByRole("combobox", { name: "GL code, line 2" }), "4000");
-  await typeInto(form.getByLabel("Credit, line 2"), "70.00");
+  await addJournalLine(page, "6000", "Debit", "77.25");
+  await addJournalLine(page, "4000", "Credit", "70.00");
   // Out by 7.25: it can be saved as a draft but not posted.
   await expect(form.getByTestId("journal-totals")).toContainText("out by 7.25");
   await expect(form.getByRole("button", { name: "Save and post", exact: true })).toBeDisabled();
-  await typeInto(form.getByLabel("Credit, line 2"), "77.25");
+  // A line is changed in its dialog, opened from the grid like the line of a document.
+  await form.locator("tbody tr").filter({ hasText: "4000" }).locator("td").nth(1).click();
+  const edit = page.getByRole("dialog", { name: "Edit line 2" });
+  await typeInto(edit.getByLabel("Credit", { exact: true }), "77.25");
+  await edit.getByRole("button", { name: "Save line", exact: true }).click();
+  await expect(edit).toHaveCount(0);
   await expect(form.getByTestId("journal-totals")).toContainText("balanced");
   await form.getByRole("button", { name: "Save and post", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("The journal was posted.");
@@ -132,8 +145,7 @@ test("flow 42: an owner posts a manual journal, reverses it, and saves and delet
   await page.getByRole("button", { name: "Add", exact: true }).click();
   const draft = ledgerDialog(page);
   await typeInto(draft.locator('input[name="journal_description"]'), "Flow42 draft");
-  await chooseByCode(draft.getByRole("combobox", { name: "GL code, line 1" }), "6000");
-  await typeInto(draft.getByLabel("Debit, line 1"), "5.00");
+  await addJournalLine(page, "6000", "Debit", "5.00");
   await draft.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("The journal was saved as a draft.");
   const draftRow = page.locator("tbody tr").filter({ hasText: "Flow42 draft" });
