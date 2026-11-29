@@ -495,7 +495,7 @@ function OrganisationForm({
             </label>
 
             {/* Logo, then the notes that explain the settings above */}
-            <div className={`${recordStyles.pair} ${slot("right", 7)}`}>
+            <div className={`${recordStyles.pair} ${slot("right", 9)}`}>
               <label className={recordStyles.cell}>
                 Price tolerance (%)
                 <QuietInput
@@ -519,7 +519,7 @@ function OrganisationForm({
                 </select>
               </label>
             </div>
-            <div className={`${recordStyles.pair} ${slot("right", 8)}`}>
+            <div className={`${recordStyles.pair} ${slot("right", 10)}`}>
               <label className={recordStyles.cell}>
                 Approval emails
                 <select name="approval_emails" value={approvalEmails} onChange={(event) => setApprovalEmails(event.target.value)}>
@@ -529,7 +529,7 @@ function OrganisationForm({
               </label>
               <p className={styles.panelMeta}>Nothing is delivered yet. Emails go to the mock adapter until a mail provider is chosen.</p>
             </div>
-            <div className={`${recordStyles.pair} ${slot("right", 9)}`}>
+            <div className={`${recordStyles.pair} ${slot("right", 11)}`}>
               <label className={recordStyles.cell}>
                 Bank change window (days)
                 <QuietInput
@@ -593,7 +593,7 @@ function OrganisationForm({
                 </div>
               </div>
             </div>
-            <p className={`${styles.panelMeta} ${slot("left", 10, recordStyles.wideCell)}`}>
+            <p className={`${styles.panelMeta} ${slot("left", 12, recordStyles.wideCell)}`}>
               {homeCurrencyNote}
               {organisation.currencies.length === 0 ? " Add a currency for this organisation before choosing a home currency." : ""}
               {" "}Documents on or before the lock date cannot be entered, posted, voided, or removed. Received e-invoices use the inbound types. The VAT number includes the country prefix, for example IE1234567T. Banking details are printed as written; IBAN, BIC, and account name are stored separately.
