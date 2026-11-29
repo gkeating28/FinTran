@@ -52,7 +52,7 @@ export type ManualDraft = { id: string | null; date: string; description: string
 export const EMPTY_LINE: ManualLine = { glCodeId: "", debit: "", credit: "", departmentId: "", costCentreId: "", description: "" };
 
 export function emptyDraft(date: string): ManualDraft {
-  return { id: null, date, description: "", lines: [{ ...EMPTY_LINE }, { ...EMPTY_LINE }] };
+  return { id: null, date, description: "", lines: [] };
 }
 
 /** Typed text as whole cents. A comma is a thousands separator. Anything that is not a number is 0. */

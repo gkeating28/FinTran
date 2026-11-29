@@ -2,19 +2,22 @@
 
 import { useState } from "react";
 import FormModal from "@/components/FormModal";
+import GridPager from "@/components/GridPager";
+import { useGridLines } from "@/components/GridLines";
+import JournalLineEditor, { type JournalLineDraft } from "@/components/JournalLineEditor";
 import { QuietInput } from "@/components/QuietField";
+import { useGridPageSize } from "@/components/useGridPageSize";
 import { SPLIT_MIN } from "@/components/document/shared";
 import { useSplitLayout } from "@/components/document/useSplitLayout";
 import { deleteJournal, postOpeningJournal, saveJournal } from "@/lib/ledger-actions";
-import { EMPTY_LINE, fromCents, journalTotals, type ManualDraft, type ManualLine } from "@/lib/ledger";
+import { gridPageSlice, pageIndexForSize, type GridPageSize } from "@/lib/grid-page";
+import { cents, EMPTY_LINE, fromCents, journalTotals, type ManualDraft } from "@/lib/ledger";
 import type { LedgerChoice, Named } from "@/lib/ledger-data";
+import { formatInteger } from "@/lib/numbers";
 import { formatMoney } from "@/lib/documents";
+import { clickOpensRow } from "@/lib/row-click";
 import styles from "@/components/OpsPage.module.css";
 import documentStyles from "@/components/Document.module.css";
-
-function codeLabel(row: { code: string; description: string }) {
-  return row.description ? `${row.code} — ${row.description}` : row.code;
-}
 
 /**
  * A manual journal in the document shell: the header on the left, the lines on the right, the totals and the difference in the
@@ -46,8 +49,42 @@ export default function JournalForm({
   const totals = journalTotals(draft.lines);
   const balanced = totals.difference === 0;
 
-  function setLine(index: number, patch: Partial<ManualLine>) {
-    setDraft((current) => ({ ...current, lines: current.lines.map((line, at) => (at === index ? { ...line, ...patch } : line)) }));
+  const [linePageSize, setLinePageSize] = useGridPageSize("ledger/journal/lines", "all");
+  const lineGridLines = useGridLines("ledger/journal/lines");
+  const [linePageIndex, setLinePageIndex] = useState(0);
+  const [lineDraft, setLineDraft] = useState<JournalLineDraft | null>(null);
+  const [lineMessage, setLineMessage] = useState<string | null>(null);
+  const linePage = gridPageSlice(draft.lines, linePageIndex, linePageSize);
+  const codeOf = (id: string) => glCodes.find((code) => code.id === id)?.code ?? "";
+  const departmentOf = (id: string) => departments.find((entry) => entry.id === id)?.code ?? "";
+  const costCentreOf = (id: string) => costCentres.find((entry) => entry.id === id)?.code ?? "";
+
+  function changeLinePageSize(next: GridPageSize) {
+    setLinePageIndex(pageIndexForSize(linePage.page, linePageSize, draft.lines.length, next));
+    setLinePageSize(next);
+  }
+
+  function openLine(index: number | null) {
+    setLineMessage(null);
+    setLineDraft(index === null ? { ...EMPTY_LINE, lineNumber: 0 } : { ...draft.lines[index], lineNumber: index + 1 });
+  }
+
+  /** Puts the line in the journal. A line is a GL code and either a debit or a credit. */
+  function saveLine() {
+    if (!lineDraft) return;
+    if (!lineDraft.glCodeId) return setLineMessage("Choose a GL code.");
+    if ((cents(lineDraft.debit) > 0) === (cents(lineDraft.credit) > 0)) return setLineMessage("Enter either a debit or a credit.");
+    const { lineNumber, ...line } = lineDraft;
+    const next = {
+      ...line,
+      debit: cents(line.debit) ? formatMoney(line.debit) : "",
+      credit: cents(line.credit) ? formatMoney(line.credit) : "",
+      description: line.description.trim(),
+    };
+    const lines = lineNumber ? draft.lines.map((item, at) => (at === lineNumber - 1 ? next : item)) : [...draft.lines, next];
+    setDraft({ ...draft, lines });
+    if (!lineNumber && linePageSize !== "all") setLinePageIndex(Math.max(0, Math.ceil(lines.length / linePageSize) - 1));
+    setLineDraft(null);
   }
 
   async function run(work: () => ReturnType<typeof saveJournal>) {
@@ -140,106 +177,104 @@ export default function JournalForm({
             <div className={styles.linesPane}>
               <div className={styles.gridToolbar}>
                 <span className={styles.paneLabel}>Lines ({draft.lines.length})</span>
-                <button className={styles.primary} type="button" onClick={() => setDraft({ ...draft, lines: [...draft.lines, { ...EMPTY_LINE }] })}>
+                <button className={styles.primary} type="button" onClick={() => openLine(null)}>
                   Add line
                 </button>
               </div>
               <div className={documentStyles.lineScroll}>
-                <table className={styles.lineTable}>
+                <table className={styles.lineTable} data-lines={lineGridLines.lines}>
                   <thead>
                     <tr>
                       <th>Line</th>
-                      <th>GL code</th>
-                      <th className={styles.num}>Debit</th>
-                      <th className={styles.num}>Credit</th>
+                      <th>GL</th>
+                      <th>Description</th>
                       <th>Department</th>
                       <th>Cost centre</th>
-                      <th>Description</th>
+                      <th className={styles.num}>Debit</th>
+                      <th className={styles.num}>Credit</th>
                       <th className={styles.actions}>&nbsp;</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {draft.lines.map((line, index) => (
-                      <tr key={index}>
-                        <td className={styles.mono}>{index + 1}</td>
-                        <td>
-                          <select aria-label={`GL code, line ${index + 1}`} value={line.glCodeId} onChange={(event) => setLine(index, { glCodeId: event.target.value })}>
-                            <option value="">Choose a GL code</option>
-                            {glCodes.map((code) => (
-                              <option key={code.id} value={code.id}>
-                                {codeLabel(code)}
-                              </option>
-                            ))}
-                          </select>
-                        </td>
-                        <td className={styles.num}>
-                          <QuietInput
-                            aria-label={`Debit, line ${index + 1}`}
-                            className={styles.mono}
-                            inputMode="decimal"
-                            value={line.debit}
-                            onChange={(event) => setLine(index, { debit: event.target.value, credit: event.target.value ? "" : line.credit })}
-                          />
-                        </td>
-                        <td className={styles.num}>
-                          <QuietInput
-                            aria-label={`Credit, line ${index + 1}`}
-                            className={styles.mono}
-                            inputMode="decimal"
-                            value={line.credit}
-                            onChange={(event) => setLine(index, { credit: event.target.value, debit: event.target.value ? "" : line.debit })}
-                          />
-                        </td>
-                        <td>
-                          <select aria-label={`Department, line ${index + 1}`} value={line.departmentId} onChange={(event) => setLine(index, { departmentId: event.target.value })}>
-                            <option value="">None</option>
-                            {departments.map((entry) => (
-                              <option key={entry.id} value={entry.id}>
-                                {codeLabel(entry)}
-                              </option>
-                            ))}
-                          </select>
-                        </td>
-                        <td>
-                          <select aria-label={`Cost centre, line ${index + 1}`} value={line.costCentreId} onChange={(event) => setLine(index, { costCentreId: event.target.value })}>
-                            <option value="">None</option>
-                            {costCentres.map((entry) => (
-                              <option key={entry.id} value={entry.id}>
-                                {codeLabel(entry)}
-                              </option>
-                            ))}
-                          </select>
-                        </td>
-                        <td>
-                          <QuietInput aria-label={`Description, line ${index + 1}`} maxLength={200} value={line.description} onChange={(event) => setLine(index, { description: event.target.value })} />
-                        </td>
-                        <td className={styles.actions}>
-                          <button
-                            className={styles.quiet}
-                            type="button"
-                            aria-label={`Remove line ${index + 1}`}
-                            disabled={draft.lines.length <= 2}
-                            onClick={() => setDraft({ ...draft, lines: draft.lines.filter((_, at) => at !== index) })}
-                          >
-                            Remove
-                          </button>
-                        </td>
+                    {draft.lines.length === 0 ? (
+                      <tr>
+                        <td colSpan={8}>No lines yet.</td>
                       </tr>
-                    ))}
+                    ) : (
+                      linePage.rows.map((line) => {
+                        const index = draft.lines.indexOf(line);
+                        return (
+                          <tr
+                            key={index}
+                            className={documentStyles.lineClick}
+                            onClick={(event) => {
+                              if (clickOpensRow(event.target)) openLine(index);
+                            }}
+                          >
+                            <td className={styles.mono}>{index + 1}</td>
+                            <td className={styles.mono}>{codeOf(line.glCodeId)}</td>
+                            <td>{line.description}</td>
+                            <td className={styles.mono}>{departmentOf(line.departmentId)}</td>
+                            <td className={styles.mono}>{costCentreOf(line.costCentreId)}</td>
+                            <td className={`${styles.mono} ${styles.num}`}>{cents(line.debit) ? formatMoney(line.debit) : ""}</td>
+                            <td className={`${styles.mono} ${styles.num}`}>{cents(line.credit) ? formatMoney(line.credit) : ""}</td>
+                            <td className={styles.actions}>
+                              <button className={styles.quiet} type="button" onClick={() => openLine(index)}>
+                                Edit
+                              </button>
+                              <button
+                                className={styles.quiet}
+                                type="button"
+                                data-destructive="true"
+                                onClick={() => setDraft({ ...draft, lines: draft.lines.filter((_, at) => at !== index) })}
+                              >
+                                Remove
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
                   </tbody>
                   <tfoot>
                     <tr>
-                      <th colSpan={2}>Total</th>
+                      <th colSpan={5}>Total</th>
                       <td className={`${styles.mono} ${styles.num}`}>{formatMoney(fromCents(totals.debit))}</td>
                       <td className={`${styles.mono} ${styles.num}`}>{formatMoney(fromCents(totals.credit))}</td>
-                      <td colSpan={4} />
+                      <td />
                     </tr>
                   </tfoot>
                 </table>
               </div>
+              <GridPager
+                className={documentStyles.linePager}
+                start={lineGridLines.button}
+                page={linePage.page}
+                pageCount={linePage.pageCount}
+                pageSize={linePageSize}
+                onPage={setLinePageIndex}
+                onPageSize={changeLinePageSize}
+                summary={
+                  draft.lines.length === 0
+                    ? "No lines"
+                    : `Showing ${formatInteger(linePage.from)} to ${formatInteger(linePage.to)} of ${formatInteger(draft.lines.length)}`
+                }
+              />
             </div>
           </div>
         </form>
+        {lineDraft ? (
+          <JournalLineEditor
+            draft={lineDraft}
+            glCodes={glCodes}
+            departments={departments}
+            costCentres={costCentres}
+            message={lineMessage}
+            onChange={setLineDraft}
+            onSave={saveLine}
+            onCancel={() => setLineDraft(null)}
+          />
+        ) : null}
         <div className={styles.modalActions}>
           <div className={documentStyles.actionCluster}>
             {draft.id && !opening ? (
