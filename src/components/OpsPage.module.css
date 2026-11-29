@@ -647,6 +647,11 @@
   border-top: 1px solid var(--color-border-soft);
 }
 
+/* The one set of buttons under the tabs of the organisation edit, inset to line up with the form above it. */
+.pageDialog > .modalActions {
+  padding: 8px 24px 12px;
+}
+
 /* ---- 6. Transaction shell ---- The invoice split view: header pane, line pane, line table and the drag handle. */
 
 .invoiceSplit {
