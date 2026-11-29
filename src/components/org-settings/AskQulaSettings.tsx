@@ -214,9 +214,6 @@ export function AskQulaView({
           <button className={styles.quiet} type="submit" formAction={testAiConnection}>
             Test connection
           </button>
-          <button className={styles.primary} type="submit">
-            Save
-          </button>
         </div>
       </form>
       {hint ? (

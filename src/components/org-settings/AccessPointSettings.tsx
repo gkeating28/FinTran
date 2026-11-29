@@ -37,7 +37,7 @@ export function AccessPointView({ organisationId, row, status, failed }: { organ
           {statusText}
         </p>
       </div>
-      <form className={`${recordStyles.layout} ${tab.section}`} action={saveAccessPoint} autoComplete="off">
+      <form id="access-point-settings" className={`${recordStyles.layout} ${tab.section}`} action={saveAccessPoint} autoComplete="off">
         <input type="hidden" name="organisation_id" value={organisationId} />
         <p className={`${recordStyles.sectionHeading} ${slot("left", 1)}`}>Connection</p>
         <p className={`${recordStyles.sectionHeading} ${slot("right", 1)}`}>Credentials</p>
@@ -90,9 +90,6 @@ export function AccessPointView({ organisationId, row, status, failed }: { organ
         <div className={tab.footer}>
           <button className={styles.quiet} type="submit" formAction={testAccessPoint}>
             Test connection
-          </button>
-          <button className={styles.primary} type="submit">
-            Save
           </button>
         </div>
       </form>
