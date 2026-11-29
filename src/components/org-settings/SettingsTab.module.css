@@ -1,7 +1,8 @@
 /*
- * The Ask Qula, Access Point and Accounting tabs of the organisation edit. They use the layout of the Details tab
- * (RecordForm.module.css): two columns on a shared grid, a light heading over each column, fields as wide as their value,
- * and 36px controls. A tab is a stack of sections, and each section is one form with its own buttons along the bottom.
+ * The Ask Qula and Accounting tabs of the organisation edit. A tab is a stack of blocks. A block is a light heading over
+ * two columns (.sides), and each column is its own stack of fields on one rhythm, so a hint under a field never opens a
+ * gap in the column beside it. Fields use the cell, pair and row classes of the record form (RecordForm.module.css), so
+ * every control is 36px high and a pair splits on the same line. The tab has one Save, in the footer of the edit.
  */
 
 .tab {
@@ -10,88 +11,77 @@
   overflow: auto;
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 32px;
   /* Room for the focus ring, which the scroll area would otherwise clip. */
   padding: 4px;
+  --field-gap: 16px;
 }
 
-/* Two classes deep, so these win over the single-class rules of the shared form grid. */
-.tab .section {
+/* The page form wraps the blocks and adds nothing of its own. */
+.tab > form {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.tab > *,
+.tab > form > * {
+  width: min(100%, 1168px);
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
   flex: none;
-  min-height: auto;
-  overflow: visible;
 }
 
-.section + .section,
-.section + .table,
-.table + .table {
-  padding-top: 24px;
-  border-top: 1px solid var(--color-border-soft);
+.block > .head {
+  margin: 0;
 }
 
-/* A column of its own inside a section, for content that does not sit on shared rows. */
-.column {
+.sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 560px));
+  column-gap: 48px;
+  row-gap: 16px;
+  align-items: start;
+}
+
+.side {
   display: flex;
   flex-direction: column;
   gap: 16px;
   min-width: 0;
 }
 
-.columnLeft {
-  grid-column: 1;
-  grid-row: 2;
+/* A field as wide as its value. Set --w with exact() on the label. */
+.short {
+  width: var(--w, 12ch);
+  max-width: 100%;
 }
 
-.columnRight {
-  grid-column: 2;
-  grid-row: 2;
+/* A message that sits under the heading of a block, across both columns. */
+.blockMessage {
+  margin: 0;
 }
 
-/* The same two columns when a message sits above them, on row 2. */
-.columnLeftBelow {
-  grid-column: 1;
-  grid-row: 3;
-}
-
-.columnRightBelow {
-  grid-column: 2;
-  grid-row: 3;
-}
-
-/* A message that goes across the whole section, under the headings. */
-.messageRow {
-  grid-column: 1 / -1;
-  grid-row: 2;
-}
-
-/* A column that runs down rows 3 to 5, beside the fields on those rows. */
-.tab .spanRows {
-  grid-row: 3 / span 3;
-}
-
-/* Below 1200px the section is one column in document order, so no item keeps a row of its own. The class is repeated to win over the rows above. */
+/* Below 1200px a block is one column, left side first. */
 @media (max-width: 1200px) {
-  .tab .columnLeft,
-  .tab .columnRight,
-  .tab .columnLeftBelow,
-  .tab .columnRightBelow,
-  .tab .messageRow,
-  .tab .spanRows {
-    grid-column: 1;
-    grid-row: auto;
+  .sides {
+    grid-template-columns: minmax(0, 560px);
   }
 }
 
-/* The buttons of a section, along the bottom and to the right as in every other form. */
-.footer {
-  grid-column: 1 / -1;
+/* The buttons of a block, along the bottom and to the right as in every other form. */
+.actions {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
 }
 
-.footerStart {
+.actionStart {
   margin-right: auto;
 }
 
@@ -187,4 +177,18 @@
   letter-spacing: 0;
   text-transform: none;
   font-weight: 500;
+}
+
+/* A submit button that nobody sees. It is the first in the form, so Enter in a field submits the form's own action and not the
+   first visible button, which is Test connection. It is not display:none, because a form may then ignore it. */
+.defaultSubmit {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
 }

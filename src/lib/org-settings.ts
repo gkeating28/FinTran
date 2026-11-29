@@ -2,7 +2,7 @@ import { getWorkspace } from "@/lib/data";
 import { OrganisationAccessError, requireOrganisationMember } from "@/lib/organisation-guard";
 
 /** The sections of the organisation edit screen that hold settings. */
-export type SettingsTab = "ask-qula" | "access-point" | "accounting";
+export type SettingsTab = "ask-qula" | "accounting";
 
 /** Where a settings action sends the person: the same organisation, on the same tab, with an error or a message. */
 export function settingsUrl(organisationId: string, tab: SettingsTab, key?: "error" | "message", value?: string) {

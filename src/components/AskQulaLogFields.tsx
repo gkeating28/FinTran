@@ -23,12 +23,11 @@ export default function AskQulaLogFields({ logAnswers, retentionDays }: { logAns
         <input type="checkbox" name="logAnswers" checked={keep} onChange={(event) => setKeep(event.target.checked)} />
         When someone rates an answer, keep the question and the answer with the rating so you can review it. Off by default. With it off only the thumb and any comment are kept.
       </label>
-      <div className={recordStyles.row}>
-        <label className={recordStyles.fixed} style={exact("6ch")}>
-          Keep the text for (days, 1 to 365)
-          <QuietInput name="retentionDays" value={days} onChange={(event) => setDays(event.target.value)} inputMode="numeric" maxLength={3} title="After this many days the question, answer and comment are deleted automatically. The rating is kept." />
-        </label>
-      </div>
+      <label className={`${recordStyles.cell} ${tab.short}`} style={exact("11rem")}>
+        Keep the text for (days)
+        <QuietInput name="retentionDays" value={days} onChange={(event) => setDays(event.target.value)} inputMode="numeric" maxLength={3} title="After this many days the question, answer and comment are deleted automatically. The rating is kept." />
+        <small className={tab.help}>From 1 to 365.</small>
+      </label>
       {needsNotice ? (
         <label className={tab.tick}>
           <input type="checkbox" name="logNotice" required />

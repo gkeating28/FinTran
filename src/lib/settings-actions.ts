@@ -4,9 +4,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { mockAccessPoint } from "@/lib/access-point/adapter";
 import { adapterFor } from "@/lib/ai/providers";
-import { requireOrganisationMember } from "@/lib/organisation-guard";
 import { settingsOrganisation, settingsUrl, type SettingsTab } from "@/lib/org-settings";
-import { encryptSecret, getSecret, secretHint, type SecretKind } from "@/lib/secrets";
+import { writeAccessPointSettings } from "@/lib/access-point-save";
+import { getSecret, type SecretKind } from "@/lib/secrets";
+import { saveSecret } from "@/lib/secret-store";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionState } from "@/lib/types";
 
@@ -21,23 +22,13 @@ function isNavigationError(error: unknown) {
 }
 
 export async function setSecret(organisationId: string, kind: SecretKind, value: string): Promise<ActionState> {
-  await requireOrganisationMember(organisationId, ["owner", "admin"]);
-  if (!value) return { error: "Enter a value." };
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("set_organisation_secret", {
-    p_organisation_id: organisationId,
-    p_kind: kind,
-    p_ciphertext: encryptSecret(value, organisationId, kind),
-    p_hint: secretHint(value),
-  });
-  if (error) return { error: "The secret could not be saved." };
-  return { message: "Saved." };
+  return saveSecret(organisationId, kind, value);
 }
 
 export async function clearSecret(formData: FormData) {
   const current = await settingsOrganisation(formData);
   const kind = text(formData, "kind") as SecretKind;
-  const tab: SettingsTab = text(formData, "tab") === "access-point" ? "access-point" : "ask-qula";
+  const tab: SettingsTab = text(formData, "tab") === "accounting" ? "accounting" : "ask-qula";
   const { error } = await (await createClient()).rpc("clear_organisation_secret", { p_organisation_id: current.organisationId, p_kind: kind });
   if (error) redirect(settingsUrl(current.organisationId, tab, "error", "The secret could not be removed."));
   redirect(settingsUrl(current.organisationId, tab, "message", "The key was removed."));
@@ -131,7 +122,7 @@ export async function testAiConnection(formData: FormData) {
 
 export async function saveAccessPoint(formData: FormData): Promise<void> {
   const current = await settingsOrganisation(formData);
-  const to = (key: "error" | "message", value: string) => settingsUrl(current.organisationId, "access-point", key, value);
+  const to = (key: "error" | "message", value: string) => settingsUrl(current.organisationId, "accounting", key, value);
   await writeAccessPoint(current.organisationId, current.tenantId, formData, null, to);
   revalidatePath("/organisations");
   redirect(to("message", "Saved."));
@@ -139,7 +130,7 @@ export async function saveAccessPoint(formData: FormData): Promise<void> {
 
 export async function testAccessPoint(formData: FormData) {
   const current = await settingsOrganisation(formData);
-  const to = (key: "error" | "message", value: string) => settingsUrl(current.organisationId, "access-point", key, value);
+  const to = (key: "error" | "message", value: string) => settingsUrl(current.organisationId, "accounting", key, value);
   const forced = text(formData, "forceFailure") === "on";
   const result = forced
     ? { ok: false, message: "The mock Access Point refused the connection." }
@@ -150,14 +141,14 @@ export async function testAccessPoint(formData: FormData) {
 
 export async function lookupParticipant(formData: FormData) {
   const current = await settingsOrganisation(formData);
-  const to = (key: "error" | "message", value: string) => settingsUrl(current.organisationId, "access-point", key, value);
+  const to = (key: "error" | "message", value: string) => settingsUrl(current.organisationId, "accounting", key, value);
   const found = await mockAccessPoint().lookupParticipant(text(formData, "scheme"), text(formData, "participant"));
   redirect(to("message", found.registered ? "That participant can receive invoices." : "That participant was not found."));
 }
 
 export async function registerParticipant(formData: FormData) {
   const current = await settingsOrganisation(formData);
-  const to = (key: "error" | "message", value: string) => settingsUrl(current.organisationId, "access-point", key, value);
+  const to = (key: "error" | "message", value: string) => settingsUrl(current.organisationId, "accounting", key, value);
   const supabase = await createClient();
   const settings = await supabase.from("access_point_settings").select("status, provider_code").eq("organisation_id", current.organisationId).maybeSingle();
   const row = settings.data as { status?: string; provider_code?: string } | null;
@@ -181,40 +172,6 @@ async function writeAccessPoint(
   test: { ok: boolean; message: string } | null,
   to: (key: "error" | "message", value: string) => string,
 ) {
-  const environment = text(formData, "environment") || "sandbox";
-  const supabase = await createClient();
-  if (environment === "production") {
-    const defaults = await supabase.from("organisation_defaults").select("peppol_id").eq("organisation_id", organisationId).maybeSingle();
-    if (!(defaults.data as { peppol_id?: string } | null)?.peppol_id) {
-      redirect(to("error", "Add a Peppol ID before using production."));
-    }
-  }
-  const existing = await supabase.from("access_point_settings").select("participant_registered, provider_code, webhook_token").eq("organisation_id", organisationId).maybeSingle();
-  const row = existing.data as { participant_registered?: boolean; provider_code?: string; webhook_token?: string } | null;
-  const provider = text(formData, "provider") || "mock";
-  if (row?.participant_registered && row.provider_code && row.provider_code !== provider) {
-    redirect(to("error", "Deregister the Peppol ID with the current provider before switching."));
-  }
-  const apiKey = text(formData, "apiKey");
-  if (apiKey) {
-    const saved = await setSecret(organisationId, "ap_api_key", apiKey);
-    if (saved.error) redirect(to("error", saved.error));
-  }
-  const webhookSecret = text(formData, "webhookSecret");
-  if (webhookSecret) {
-    const saved = await setSecret(organisationId, "ap_webhook_secret", webhookSecret);
-    if (saved.error) redirect(to("error", saved.error));
-  }
-  const { error } = await supabase.from("access_point_settings").upsert({
-    organisation_id: organisationId,
-    tenant_id: tenantId,
-    provider_code: provider,
-    environment,
-    config: { baseUrl: text(formData, "baseUrl"), accountId: text(formData, "accountId") },
-    webhook_token: row?.webhook_token || crypto.randomUUID().replace(/-/g, ""),
-    ...(test
-      ? { status: test.ok ? "verified" : "configured", last_test_at: new Date().toISOString(), last_test_result: test.message }
-      : {}),
-  });
-  if (error) redirect(to("error", error.message));
+  const problem = await writeAccessPointSettings(organisationId, tenantId, formData, test);
+  if (problem) redirect(to("error", problem));
 }

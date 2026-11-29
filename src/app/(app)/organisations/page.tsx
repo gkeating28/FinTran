@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import OrganisationGrid, { type SettingsTabId } from "@/components/OrganisationGrid";
-import AccessPointSettings from "@/components/org-settings/AccessPointSettings";
 import AccountingSettings from "@/components/org-settings/AccountingSettings";
 import AskQulaSettings from "@/components/org-settings/AskQulaSettings";
 import styles from "@/components/OpsPage.module.css";
@@ -9,7 +8,7 @@ import { getWorkspace } from "@/lib/data";
 import { listCodeLists } from "@/lib/reference-data";
 import { canManage } from "@/lib/types";
 
-const SETTINGS_TABS: SettingsTabId[] = ["ask-qula", "access-point", "accounting"];
+const SETTINGS_TABS: SettingsTabId[] = ["ask-qula", "accounting"];
 
 export const metadata = { title: "Organisations" };
 
@@ -36,14 +35,14 @@ export default async function OrganisationsPage({
   // The settings of an organisation are tabs of its edit screen. They are shown only to its owners and admins, and only for
   // the one organisation the address names.
   const target = params.edit ? organisations.find((organisation) => organisation.organisationId === params.edit) : undefined;
-  const tab = target && canManage(target.role) ? SETTINGS_TABS.find((id) => id === params.tab) ?? null : null;
+  // The Access Point settings are part of the Accounting tab, and older links to them still land there.
+  const requested = params.tab === "access-point" ? "accounting" : params.tab;
+  const tab = target && canManage(target.role) ? SETTINGS_TABS.find((id) => id === requested) ?? null : null;
   const failed = Boolean(params.error);
   const status = params.error ?? params.message ?? null;
   const panel =
     target && tab === "ask-qula" ? (
       <AskQulaSettings organisationId={target.organisationId} status={status} failed={failed} />
-    ) : target && tab === "access-point" ? (
-      <AccessPointSettings organisationId={target.organisationId} organisationName={target.organisationName} status={status} failed={failed} />
     ) : target && tab === "accounting" ? (
       <AccountingSettings organisationId={target.organisationId} organisationName={target.organisationName} status={status} failed={failed} role={target.role} isCurrent={target.organisationId === current.organisationId} />
     ) : null;

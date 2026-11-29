@@ -59,18 +59,17 @@ test("flow 40: the Ask Qula, Access Point and Accounting settings are tabs of th
   await page.goto("/organisations");
   await page.getByRole("row", { name: /Qula Test Two/ }).getByRole("button", { name: "Edit" }).click();
   const tabs = page.getByRole("tablist", { name: "Organisation" });
-  await expect(tabs.getByRole("tab")).toHaveText(["Details", "Ask Qula", "Access Point", "Accounting"]);
+  await expect(tabs.getByRole("tab")).toHaveText(["Details", "Ask Qula", "Accounting and Peppol"]);
   await tabs.getByRole("tab", { name: "Ask Qula" }).click();
   await expect(page.getByRole("button", { name: "Test connection" })).toBeVisible();
-  await tabs.getByRole("tab", { name: "Accounting" }).click();
+  await tabs.getByRole("tab", { name: "Accounting and Peppol" }).click();
   await expect(page.locator('[data-lookup="receivables_gl_code_id"] button')).toBeVisible();
 
-  // A save on the Access Point tab is for the organisation being edited, and the person stays on that tab.
-  await tabs.getByRole("tab", { name: "Access Point" }).click();
+  // The Access Point settings are on the Accounting and Peppol tab. One Save is for the organisation being edited, and the person stays on that tab.
   await typeInto(page.locator('input[name="accountId"]'), "FLOW40-ACCOUNT");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
-  await expect(page.getByRole("tab", { name: "Access Point", selected: true })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Accounting and Peppol", selected: true })).toBeVisible();
   await expect(page.locator('input[name="accountId"]')).toHaveValue("FLOW40-ACCOUNT");
   const saved = await api.select<{ organisation_id: string; config: { accountId?: string } }>("access_point_settings", "select=organisation_id,config");
   expect(saved.find((row) => row.organisation_id === two.id)?.config.accountId).toBe("FLOW40-ACCOUNT");
@@ -83,7 +82,7 @@ test("flow 40: the Ask Qula, Access Point and Accounting settings are tabs of th
   // The old addresses open the tab for the organisation being worked in, and Back goes to where the link was.
   await page.goto("/admin");
   await page.goto("/accounting");
-  await expect(page.getByRole("tab", { name: "Accounting", selected: true })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Accounting and Peppol", selected: true })).toBeVisible();
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await page.waitForURL((url) => url.pathname === "/admin");
 
