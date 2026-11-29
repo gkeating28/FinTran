@@ -57,8 +57,8 @@ select pg_temp.eq('role types',
      and account_type = private.role_account_type(system_role))::int, 8);
 select pg_temp.eq('a second organisation has its own', (select count(*) from public.gl_codes where organisation_id = current_setting('test.org2')::uuid and system_role is not null)::int, 8);
 select pg_temp.eq('normal balances', private.account_normal_balance('Income') || '/' || private.account_normal_balance('Cost of Sales') || '/' || private.account_normal_balance('Equity'), 'credit/debit/credit');
-select pg_temp.eq('the Accounting tab columns follow the roles',
-  (select receivables_gl_code_id from public.accounting_settings where organisation_id = current_setting('test.org')::uuid), pg_temp.gl('test.org', '1100'));
+select pg_temp.eq('the accounting settings no longer mirror the roles',
+  (select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'accounting_settings' and column_name like '%gl_code_id')::int, 0);
 
 -- 2. Types and roles.
 insert into public.gl_codes (tenant_id, organisation_id, code, description, account_type)
@@ -83,11 +83,9 @@ select pg_temp.act_as('admin');
 select public.set_system_role(current_setting('test.org')::uuid, 'suspense', pg_temp.gl('test.org', 'ASSET2'));
 select pg_temp.eq('an admin moved the suspense role', pg_temp.role_code('test.org', 'suspense'), 'ASSET2');
 select pg_temp.eq('the old holder lost it', (select system_role from public.gl_codes where id = pg_temp.gl('test.org', '9990')), null::text);
-select pg_temp.eq('the Accounting tab columns moved with it',
-  (select suspense_gl_code_id from public.accounting_settings where organisation_id = current_setting('test.org')::uuid), pg_temp.gl('test.org', 'ASSET2'));
 select pg_temp.eq('still one holder', (select count(*) from public.gl_codes where organisation_id = current_setting('test.org')::uuid and system_role = 'suspense')::int, 1);
-select pg_temp.expect_error(format($sql$update public.accounting_settings set suspense_gl_code_id = %L where organisation_id = %L$sql$, pg_temp.gl('test.org', '9990'), current_setting('test.org')), 'set_system_role', 'writing an account in the Accounting tab columns');
-update public.accounting_settings set start_date = '2026-01-01' where organisation_id = current_setting('test.org')::uuid;
+insert into public.accounting_settings (tenant_id, organisation_id, start_date) values (current_setting('test.tenant')::uuid, current_setting('test.org')::uuid, '2026-01-01')
+on conflict (organisation_id) do update set start_date = excluded.start_date;
 update public.accounting_settings set start_date = null where organisation_id = current_setting('test.org')::uuid;
 
 select pg_temp.expect_error(format($sql$delete from public.gl_codes where id = %L$sql$, pg_temp.gl('test.org', '1100')), 'cannot be deleted', 'deleting a role account');
@@ -176,43 +174,7 @@ select pg_temp.expect_error(format($sql$update public.bank_accounts set gl_code_
 select pg_temp.expect_error(format($sql$select public.set_system_role(%L, 'suspense', (select gl_code_id from public.bank_accounts where organisation_id = %L and code = 'MAIN'))$sql$, current_setting('test.org'), current_setting('test.org')),
   'bank account code', 'a bank account code as a role');
 
--- 5. The migration: an existing choice keeps its account, a taken code gets a suffix, and bad choices stop it.
-reset role;
-select set_config('fintran.role_move', 'on', true);
-update public.gl_codes set system_role = null where organisation_id = current_setting('test.org2')::uuid;
-select set_config('fintran.role_move', 'off', true);
-select pg_temp.eq('the roles were cleared to look like the old data', (select count(*) from public.accounting_settings where organisation_id = current_setting('test.org2')::uuid and receivables_gl_code_id is not null)::int, 0);
-insert into public.gl_codes (tenant_id, organisation_id, code, description, account_type)
-values (current_setting('test.tenant')::uuid, current_setting('test.org2')::uuid, 'TRADE', 'Trade debtors', 'Current Asset'),
-       (current_setting('test.tenant')::uuid, current_setting('test.org2')::uuid, 'WRONG', 'Typed as income', 'Income');
-select set_config('fintran.role_mirror', 'on', true);
-update public.accounting_settings set receivables_gl_code_id = pg_temp.gl('test.org2', 'TRADE') where organisation_id = current_setting('test.org2')::uuid;
-select set_config('fintran.role_mirror', 'off', true);
-select pg_temp.eq('a good choice has no problems', private.ledger_role_problems(), '');
-select private.ledger_adopt_roles();
-select pg_temp.eq('the existing receivables choice kept its account', pg_temp.role_code('test.org2', 'debtors_control'), 'TRADE');
-select pg_temp.eq('no second debtors account was created', (select count(*) from public.gl_codes where organisation_id = current_setting('test.org2')::uuid and description = 'Debtors control')::int, 1);
-select pg_temp.eq('a taken code gets a suffix', pg_temp.role_code('test.org2', 'creditors_control'), '2100-1');
-select pg_temp.eq('every role is held again', (select count(*) from public.gl_codes where organisation_id = current_setting('test.org2')::uuid and system_role is not null)::int, 8);
-
-select set_config('fintran.role_mirror', 'on', true);
-update public.accounting_settings set vat_sales_gl_code_id = pg_temp.gl('test.org2', 'WRONG') where organisation_id = current_setting('test.org2')::uuid;
-select set_config('fintran.role_mirror', 'off', true);
-select pg_temp.eq('a choice of the wrong type is listed', position('WRONG is Income, and the role vat_output needs Current Liability' in private.ledger_role_problems()) > 0, true);
-select set_config('fintran.role_mirror', 'on', true);
-update public.accounting_settings set vat_sales_gl_code_id = pg_temp.gl('test.org2', '2200') where organisation_id = current_setting('test.org2')::uuid;
-update public.accounting_settings set payables_gl_code_id = receivables_gl_code_id where organisation_id = current_setting('test.org2')::uuid;
-select set_config('fintran.role_mirror', 'off', true);
-select pg_temp.eq('one code for two roles is listed', position('TRADE is chosen for debtors_control, creditors_control' in private.ledger_role_problems()) > 0
-  or position('TRADE is chosen for creditors_control, debtors_control' in private.ledger_role_problems()) > 0, true);
-
-insert into public.bank_accounts (tenant_id, organisation_id, code, name, iban, currency_id)
-select current_setting('test.tenant')::uuid, current_setting('test.org2')::uuid, 'BKX', 'Bank X', 'IE29AIBK93115212345678', id
-from public.currencies where organisation_id = current_setting('test.org2')::uuid limit 1;
-select set_config('fintran.role_mirror', 'on', true);
-update public.accounting_settings set suspense_gl_code_id = (select gl_code_id from public.bank_accounts where code = 'BKX' and organisation_id = current_setting('test.org2')::uuid)
-where organisation_id = current_setting('test.org2')::uuid;
-select set_config('fintran.role_mirror', 'off', true);
-select pg_temp.eq('a bank GL code chosen for a role is listed', position('is a bank account GL code, so it cannot be chosen for suspense' in private.ledger_role_problems()) > 0, true);
+-- The migration that moved the old Accounting tab choices into roles has run, and its functions and the mirror are gone (release D).
+select pg_temp.eq('the migration functions are dropped', (select count(*) from pg_proc where proname in ('ledger_role_problems', 'ledger_adopt_roles', 'mirror_system_role'))::int, 0);
 
 rollback;

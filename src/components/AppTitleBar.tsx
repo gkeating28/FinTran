@@ -65,7 +65,11 @@ export default function AppTitleBar({
         ? "E-document"
         : pathname.startsWith("/reports/trial-balance/")
           ? "Account enquiry"
-          : (PAGE_LABELS[pathname] ?? "Home");
+          : pathname.startsWith("/reports/party-ledger/customer/")
+            ? "Customer account"
+            : pathname.startsWith("/reports/party-ledger/supplier/")
+              ? "Supplier account"
+              : (PAGE_LABELS[pathname] ?? "Home");
   const back = previousPage(pathname);
 
   // A document that came with the address (a link from a report, say) is not something the person opened here, so Back goes

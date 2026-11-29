@@ -1,6 +1,6 @@
 # Qula Plus general ledger spec
 
-Version 2, 25 November 2026. Revised from version 1 after a review against the code and the six scoping answers below. Nothing in it is built.
+Version 2, 25 November 2026. Revised from version 1 after a review against the code and the six scoping answers below. Releases A to C are built, and release D is built in two parts: the journal export refit, then the feed.
 
 Goal: give Qula Plus a double-entry general ledger that works two ways. An organisation can use Qula Plus as its book of record, or use it as a feed that sends documents and payments to another accounting system. The same ledger engine runs in both cases. Every posted document, payment and allocation produces balanced journal entries automatically, in the same database transaction. Owners and admins can post manual journals. A trial balance proves the books balance and agree with the customer and supplier balances.
 
@@ -629,6 +629,17 @@ The screens (phase 8) are built in `src/app/(app)/reports/general-ledger`, `src/
 - **The e-invoice import** now needs a GL code on every line, and offers only active codes that are not control accounts, as the spec asked in 3.2.
 - **Ledger export** is two downloads in the Ledger screen (the chart of accounts, and every posted entry line), both CSV through the shared helper, read in pages of 1,000.
 - **Not built:** the choice of mode when an organisation is created (the mode is changed afterwards with the switch), and Ask Qula's own explanation of the ledger readiness finding.
+
+## Build notes, release D (journal export refit)
+
+The refit (9.3) is built in migration `20261128150000_ledger_export_refit`, with the SQL test `ledger_export.sql`. The feed (9.1 and 9.2) is built after it. What differs from the text above, or was decided while building:
+
+- **The export reads `private.export_lines`.** It takes the posted entries with no `journal_exports.entry_id`, dated on or before the date and on or after the start date. A reversal is not held back by the start date. `private.journal_lines` is dropped. `journal_preview`, `journal_problems` and `create_journal_batch` read the new function and keep their columns, so the CSV columns and the screens are unchanged.
+- **An entry and its reversal made before either was exported are both left out.** A document voided before it was exported was never sent, and it still is not. A reversal of an exported entry is sent in the next batch with its stored date. The existing `journal_export.sql` test passes with only its settings assertions changed, which shows the CSV is as before for the same posted data.
+- **Order and kinds are kept.** Journals are numbered by date, kind of source and number, a document's lines come before its VAT, rounding and control lines, and an exchange difference keeps the currency of the document it clears with no foreign amount. A manual journal is `manual journal` and the opening balance journal `opening balances`. A manual journal is in the CSV and will not be in the feed.
+- **The problems list is empty.** The ledger enforces every account upstream, and the database cannot store an entry that does not balance. The function stays, and reports an entry that does not balance, so the screen and a later check have a place.
+- **A batch moves `exported_through`**, to the date it covers and to today at most. A date still to come is not locked, or one export up to the end of the year would refuse every posting of the year. With Lock exported periods on, a document dated in the exported period cannot then be posted, and a void never is.
+- **The mirror is gone.** `accounting_settings` keeps only the start date. The seven mirror columns, the trigger that kept them and the guard on them are dropped, and so are the one-off migration functions `ledger_role_problems` and `ledger_adopt_roles`, which read them. `journal_exports` and `journal_batch_lines` take the source `manual`, and the lines carry their `entry_id`.
 
 ## Applied to the hosted project
 
