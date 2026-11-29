@@ -112,6 +112,7 @@ export default function JournalForm({
 
   const title = opening ? "opening balance journal" : "journal";
   return (
+    <>
     <FormModal title={draft.id ? `Edit ${title}` : `Add ${title}`} onClose={onClose} fillPage>
       <div className={styles.modalForm}>
         <form
@@ -263,18 +264,6 @@ export default function JournalForm({
             </div>
           </div>
         </form>
-        {lineDraft ? (
-          <JournalLineEditor
-            draft={lineDraft}
-            glCodes={glCodes}
-            departments={departments}
-            costCentres={costCentres}
-            message={lineMessage}
-            onChange={setLineDraft}
-            onSave={saveLine}
-            onCancel={() => setLineDraft(null)}
-          />
-        ) : null}
         <div className={styles.modalActions}>
           <div className={documentStyles.actionCluster}>
             {draft.id && !opening ? (
@@ -305,5 +294,18 @@ export default function JournalForm({
         </div>
       </div>
     </FormModal>
+    {lineDraft ? (
+      <JournalLineEditor
+        draft={lineDraft}
+        glCodes={glCodes}
+        departments={departments}
+        costCentres={costCentres}
+        message={lineMessage}
+        onChange={setLineDraft}
+        onSave={saveLine}
+        onCancel={() => setLineDraft(null)}
+      />
+    ) : null}
+    </>
   );
 }
