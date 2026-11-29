@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { agedBands, agedBasis, agedDate, bandOf, buildAged, daysLate, type AgedItem } from "./aged";
+import { agedBands, agedBasis, agedDate, agedReportFromParties, bandOf, buildAged, daysLate, type AgedItem, type AgedPartySummary } from "./aged";
 
 const asOf = "2026-11-19";
 
@@ -97,4 +97,34 @@ test("the same items fall in different bands depending on what the age counts fr
   assert.equal(buildAged([item({ id: "b", amount: 50, date: "2026-11-01", dueDate: null })], asOf, "document").parties[0].current, 50);
   // Money on account is not aged either way.
   assert.equal(buildAged([item({ id: "c", kind: "on_account", amount: -30, dueDate: null })], asOf, "document").parties[0].onAccount, -30);
+});
+
+function summary(overrides: Partial<AgedPartySummary>): AgedPartySummary {
+  return { id: "c1", party: "Acme", current: 0, d30: 0, d60: 0, d90: 0, over: 0, onAccount: 0, total: 0, ...overrides };
+}
+
+test("a report from parties the database has banded adds up their columns in cents and keeps their order", () => {
+  const report = agedReportFromParties(
+    [
+      summary({ id: "b", party: "Big", current: 0.1, d30: 0.2, total: 0.3 }),
+      summary({ id: "s", party: "Small", current: 0.2, d60: 100.1, onAccount: -50, total: 50.3 }),
+    ],
+    asOf,
+    "document",
+  );
+  assert.equal(report.asOf, asOf);
+  assert.equal(report.basis, "document");
+  assert.deepEqual(report.parties.map((party) => party.party), ["Big", "Small"]);
+  // 0.1 + 0.2 is 0.30000000000000004 as a float. Worked in cents the columns come out exact.
+  assert.deepEqual(
+    [report.totals.current, report.totals.d30, report.totals.d60, report.totals.d90, report.totals.over, report.totals.onAccount, report.totals.total],
+    [0.3, 0.2, 100.1, 0, 0, -50, 50.6],
+  );
+});
+
+test("a report from no parties is empty and its totals are zero", () => {
+  const report = agedReportFromParties([], asOf);
+  assert.equal(report.parties.length, 0);
+  assert.equal(report.basis, "due");
+  assert.deepEqual(report.totals, { current: 0, d30: 0, d60: 0, d90: 0, over: 0, onAccount: 0, total: 0 });
 });

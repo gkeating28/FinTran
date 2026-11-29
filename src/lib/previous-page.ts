@@ -36,6 +36,9 @@ export function previousPage(pathname: string): string | null {
   if (/^\/reports\/[^/]+$/.test(pathname)) return "/reports";
   // An account enquiry is opened from the trial balance, so Back goes there.
   if (/^\/reports\/trial-balance\/[^/]+$/.test(pathname)) return "/reports/trial-balance";
+  // A customer's or supplier's account is opened from its ageing report, so Back goes there.
+  const account = /^\/reports\/party-ledger\/(customer|supplier)\/[^/]+$/.exec(pathname);
+  if (account) return account[1] === "customer" ? "/reports/aged-debtors" : "/reports/aged-creditors";
   if (ADMIN_PAGES.has(pathname)) return "/admin";
   if (HOME_PAGES.has(pathname)) return "/";
   const parent = pathname.replace(/\/[^/]+$/, "");

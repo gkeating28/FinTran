@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import DataGrid from "@/components/DataGrid";
 import FormModal from "@/components/FormModal";
 import styles from "@/components/OpsPage.module.css";
 import agedStyles from "@/components/AgedReport.module.css";
 import recordStyles from "@/components/RecordForm.module.css";
-import { AGED_BASIS_LABELS, agedBands, type AgedBasis, type AgedParty, type AgedReport as Report } from "@/lib/aged";
+import { loadAgedLines } from "@/lib/aged-actions";
+import { AGED_BASIS_LABELS, agedBands, type AgedBasis, type AgedLine, type AgedPartySummary, type AgedReport as Report } from "@/lib/aged";
 import { formatDate } from "@/lib/dates";
 import { formatMoney } from "@/lib/documents";
 import { useRegion } from "@/components/useRegion";
@@ -16,23 +17,50 @@ import { useRegion } from "@/components/useRegion";
 export default function AgedReport({
   direction,
   report,
-  truncated,
   loadError,
   organisationName,
+  canOpenAccount,
 }: {
   direction: "Sales" | "Purchases";
   report: Report;
-  truncated: boolean;
   loadError: string | null;
   organisationName: string;
+  /** Owners and admins can open a party's account on the ledger. */
+  canOpenAccount: boolean;
 }) {
   const debtors = direction === "Sales";
   const region = useRegion();
-  const [open, setOpen] = useState<AgedParty | null>(null);
+  const [open, setOpen] = useState<AgedPartySummary | null>(null);
+  // The documents behind a row are read when it is opened, so the report itself stays one row per party however much is owed.
+  const [lines, setLines] = useState<AgedLine[] | null>(null);
+  const [linesError, setLinesError] = useState<string | null>(null);
+  const request = useRef(0);
   const money = (value: number) => formatMoney(value.toFixed(2));
   const heading = debtors ? "Aged debtors" : "Aged creditors";
   const bands = agedBands(report.basis);
   const byDue = report.basis === "due";
+  const partyUuid = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+
+  function openParty(party: AgedPartySummary) {
+    const mine = ++request.current;
+    setOpen(party);
+    setLines(null);
+    setLinesError(null);
+    loadAgedLines(direction, party.id, report.asOf, report.basis)
+      .then((result) => {
+        if (mine !== request.current) return;
+        if (result.error) setLinesError(result.error);
+        else setLines(result.lines);
+      })
+      .catch(() => {
+        if (mine === request.current) setLinesError("The documents could not be loaded.");
+      });
+  }
+
+  function closeParty() {
+    request.current += 1;
+    setOpen(null);
+  }
 
   return (
     <section className={styles.stack}>
@@ -67,11 +95,6 @@ export default function AgedReport({
           {loadError}
         </p>
       ) : null}
-      {truncated ? (
-        <p className={styles.notice} role="status">
-          Only the first 5,000 documents are included, so these figures may be short.
-        </p>
-      ) : null}
       <dl className={agedStyles.summary} aria-label="Totals">
         <div className={agedStyles.total}>
           <dt>Total owed</dt>
@@ -90,7 +113,7 @@ export default function AgedReport({
       </dl>
       <DataGrid
         form={debtors ? "aged-debtors" : "aged-creditors"}
-        onOpen={(row) => setOpen(row)}
+        onOpen={(row) => openParty(row)}
         rows={report.parties}
         searchPlaceholder={debtors ? "Search customers" : "Search suppliers"}
         searchText={(row) => row.party}
@@ -102,36 +125,36 @@ export default function AgedReport({
             label: band.label,
             mono: true,
             align: "right" as const,
-            sortValue: (row: AgedParty) => String(row[band.key] + 1e9).padStart(16, "0"),
-            render: (row: AgedParty) => money(row[band.key]),
-            exportValue: (row: AgedParty) => row[band.key],
+            sortValue: (row: AgedPartySummary) => String(row[band.key] + 1e9).padStart(16, "0"),
+            render: (row: AgedPartySummary) => money(row[band.key]),
+            exportValue: (row: AgedPartySummary) => row[band.key],
           })),
           {
             key: "onAccount",
             label: "On account",
             mono: true,
             align: "right" as const,
-            sortValue: (row: AgedParty) => String(row.onAccount + 1e9).padStart(16, "0"),
-            render: (row: AgedParty) => money(row.onAccount),
-            exportValue: (row: AgedParty) => row.onAccount,
+            sortValue: (row: AgedPartySummary) => String(row.onAccount + 1e9).padStart(16, "0"),
+            render: (row: AgedPartySummary) => money(row.onAccount),
+            exportValue: (row: AgedPartySummary) => row.onAccount,
           },
           {
             key: "total",
             label: "Total",
             mono: true,
             align: "right" as const,
-            sortValue: (row: AgedParty) => String(row.total + 1e9).padStart(16, "0"),
-            render: (row: AgedParty) => money(row.total),
-            exportValue: (row: AgedParty) => row.total,
+            sortValue: (row: AgedPartySummary) => String(row.total + 1e9).padStart(16, "0"),
+            render: (row: AgedPartySummary) => money(row.total),
+            exportValue: (row: AgedPartySummary) => row.total,
           },
         ]}
         actions={(row) => (
-          <button className={styles.quiet} type="button" onClick={() => setOpen(row)}>
+          <button className={styles.quiet} type="button" onClick={() => openParty(row)}>
             Documents
           </button>
         )}
         footer={(shown) => {
-          const sum = (pick: (party: AgedParty) => number) => shown.reduce((total, party) => total + Math.round(pick(party) * 100), 0) / 100;
+          const sum = (pick: (party: AgedPartySummary) => number) => shown.reduce((total, party) => total + Math.round(pick(party) * 100), 0) / 100;
           return (
             <tr>
               <td>{shown.length === report.parties.length ? "Total" : `Total of ${shown.length} shown`}</td>
@@ -148,7 +171,7 @@ export default function AgedReport({
         }}
       />
       {open ? (
-        <FormModal title={`${open.party}: ${heading.toLowerCase()}`} onClose={() => setOpen(null)} className={recordStyles.dialogMedium}>
+        <FormModal title={`${open.party}: ${heading.toLowerCase()}`} onClose={closeParty} className={recordStyles.dialogMedium}>
           <div className={styles.modalForm}>
             <table className={styles.table}>
               <thead>
@@ -162,7 +185,7 @@ export default function AgedReport({
                 </tr>
               </thead>
               <tbody>
-                {open.lines.map((line) => (
+                {(lines ?? []).map((line) => (
                   <tr key={`${line.kind}-${line.id}`}>
                     <td>
                       {line.kind === "on_account" ? (
@@ -183,8 +206,23 @@ export default function AgedReport({
                 ))}
               </tbody>
             </table>
+            {linesError ? (
+              <p className={styles.alert} role="alert">
+                {linesError}
+              </p>
+            ) : lines === null ? (
+              <p className={styles.panelMeta} role="status">
+                Loading the documents.
+              </p>
+            ) : null}
             <div className={styles.modalActions}>
-              <button className={styles.quiet} type="button" onClick={() => setOpen(null)}>
+              {canOpenAccount && partyUuid(open.id) ? (
+                <Link className={styles.quiet} href={`/reports/party-ledger/${debtors ? "customer" : "supplier"}/${open.id}`}>
+                  Open account
+                </Link>
+              ) : null}
+              <span className={styles.actionStart} />
+              <button className={styles.quiet} type="button" onClick={closeParty}>
                 Close
               </button>
             </div>

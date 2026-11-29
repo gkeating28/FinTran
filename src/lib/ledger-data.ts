@@ -245,7 +245,7 @@ export async function getAccountEnquiry(
   const organisationId = await getOrganisationScope();
   if (!organisationId) return { account: null, opening: 0, lines: [], error: null };
   const supabase = await createClient();
-  const [account, enquiry, trial] = await Promise.all([
+  const [account, enquiry, opening] = await Promise.all([
     supabase.from("gl_codes").select("id, code, description").eq("organisation_id", organisationId).eq("id", glCodeId).maybeSingle(),
     supabase.rpc("account_enquiry", {
       p_organisation_id: organisationId,
@@ -255,9 +255,16 @@ export async function getAccountEnquiry(
       p_department_id: filters.departmentId || undefined,
       p_cost_centre_id: filters.costCentreId || undefined,
     }),
-    getTrialBalance(filters),
+    // The opening balance on its own, so the whole trial balance is not worked out to read one figure.
+    supabase.rpc("account_opening", {
+      p_organisation_id: organisationId,
+      p_gl_code_id: glCodeId,
+      p_from: filters.from,
+      p_department_id: filters.departmentId || undefined,
+      p_cost_centre_id: filters.costCentreId || undefined,
+    }),
   ]);
-  if (account.error || enquiry.error || trial.error) return { account: null, opening: 0, lines: [], error: "The account could not be loaded." };
+  if (account.error || enquiry.error || opening.error) return { account: null, opening: 0, lines: [], error: "The account could not be loaded." };
   const lines = ((enquiry.data ?? []) as Rows<"account_enquiry">).map((line, index) => ({
     id: `${line.entry_id}-${index}`,
     entryId: line.entry_id,
@@ -269,7 +276,87 @@ export async function getAccountEnquiry(
     credit: Number(line.credit),
     balance: Number(line.balance),
   }));
-  return { account: account.data, opening: trial.rows.find((row) => row.glCodeId === glCodeId)?.opening ?? 0, lines, error: null };
+  return { account: account.data, opening: Number(opening.data ?? 0), lines, error: null };
+}
+
+export type PartyKind = "customer" | "supplier";
+
+export type PartyLine = {
+  id: string;
+  entryId: string;
+  number: number | null;
+  date: string;
+  sourceType: string;
+  sourceRef: string;
+  description: string;
+  typeCode: string;
+  sourceHeaderId: string | null;
+  sourcePaymentId: string | null;
+  debit: number;
+  credit: number;
+  /** What is owed after this line: debits less credits for a customer, credits less debits for a supplier. */
+  balance: number;
+};
+
+export const PARTY_PAGE = 200;
+
+/**
+ * One customer's or supplier's account for a range: the balance brought forward, then one page of lines with a running balance.
+ * The balance runs over the whole range, so any page starts from the right figure. Owners and admins only.
+ */
+export async function getPartyTransactions(
+  kind: PartyKind,
+  partyId: string,
+  filters: { from: string; to: string },
+  page: number,
+): Promise<{ party: Named | null; opening: number; lines: PartyLine[]; total: number; error: string | null }> {
+  const organisationId = await getOrganisationScope();
+  if (!organisationId) return { party: null, opening: 0, lines: [], total: 0, error: null };
+  const supabase = await createClient();
+  const table = kind === "customer" ? "customers" : "suppliers";
+  const [party, rows] = await Promise.all([
+    supabase.from(table).select("id, code, name").eq("organisation_id", organisationId).eq("id", partyId).maybeSingle(),
+    supabase.rpc("party_transactions", {
+      p_organisation_id: organisationId,
+      p_party_kind: kind,
+      p_party_id: partyId,
+      p_from: filters.from,
+      p_to: filters.to,
+      p_limit: PARTY_PAGE,
+      p_offset: Math.max(page - 1, 0) * PARTY_PAGE,
+    }),
+  ]);
+  if (party.error || rows.error) {
+    return { party: null, opening: 0, lines: [], total: 0, error: rows.error?.message.includes("starts on or before") ? "Choose a range that starts on or before it ends." : "The account could not be loaded." };
+  }
+  const data = (rows.data ?? []) as Rows<"party_transactions">;
+  const total = data.length > 0 ? Number(data[0].total_lines) : 0;
+  const opening = data.find((row) => row.row_kind === "opening");
+  const lines = data
+    .filter((row) => row.row_kind === "line")
+    .map((row, index) => ({
+      id: `${row.entry_id}-${index}`,
+      entryId: row.entry_id ?? "",
+      number: row.entry_number,
+      date: row.entry_date ?? "",
+      sourceType: row.source_type ?? "",
+      sourceRef: row.source_ref ?? "",
+      description: row.description,
+      typeCode: row.type_code ?? "",
+      sourceHeaderId: row.source_header_id,
+      sourcePaymentId: row.source_payment_id,
+      debit: Number(row.debit ?? 0),
+      credit: Number(row.credit ?? 0),
+      balance: Number(row.balance),
+    }));
+  return {
+    party: party.data ? { id: party.data.id, code: party.data.code, description: party.data.name } : null,
+    // Only the first page has the opening row. A later page starts from the balance of the line before it.
+    opening: opening ? Number(opening.balance) : lines.length > 0 ? lines[0].balance - (lines[0].debit - lines[0].credit) * (kind === "customer" ? 1 : -1) : 0,
+    lines,
+    total,
+    error: null,
+  };
 }
 
 export type LedgerSettings = {
