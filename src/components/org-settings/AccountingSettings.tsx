@@ -111,6 +111,8 @@ export function AccountingView({
         </div>
       ) : null}
       <form id="accounting-settings" action={saveAccountingSettings} autoComplete="off">
+        {/* The default button of the form, so Enter saves. The first submit button in the form is otherwise Test connection. */}
+        <button type="submit" className={tab.defaultSubmit} tabIndex={-1} aria-hidden="true" />
         <input type="hidden" name="organisation_id" value={organisationId} />
         <input type="hidden" name="ap_present" value="1" />
         <section className={tab.block}>

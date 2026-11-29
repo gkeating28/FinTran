@@ -136,6 +136,8 @@ export function AskQulaView({
         </p>
       </div>
       <form id="ask-qula-settings" action={saveAiSettings} autoComplete="off">
+        {/* The default button of the form, so Enter saves. The first submit button in the form is otherwise Test connection. */}
+        <button type="submit" className={tab.defaultSubmit} tabIndex={-1} aria-hidden="true" />
         <input type="hidden" name="organisation_id" value={organisationId} />
         <section className={tab.block}>
           <p className={`${recordStyles.sectionHeading} ${tab.head}`}>Provider</p>

@@ -178,3 +178,17 @@
   text-transform: none;
   font-weight: 500;
 }
+
+/* A submit button that nobody sees. It is the first in the form, so Enter in a field submits the form's own action and not the
+   first visible button, which is Test connection. It is not display:none, because a form may then ignore it. */
+.defaultSubmit {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
