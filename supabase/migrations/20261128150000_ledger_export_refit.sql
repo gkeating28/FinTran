@@ -60,7 +60,7 @@ as $$
   ),
   chosen as (
     select e.id, e.entry_number, e.entry_date, e.source_type, e.source_header_id, e.source_payment_id, e.source_allocation_id,
-           e.source_ref as number_text, coalesce(o.id, e.id) as root_id, coalesce(o.is_opening, e.is_opening) as root_opening,
+           e.source_ref as number_text, e.description as entry_description, coalesce(o.id, e.id) as root_id, coalesce(o.is_opening, e.is_opening) as root_opening,
            case when e.source_type = 'reversal' then o.source_type else e.source_type end as root_type,
            e.source_type = 'reversal' as is_reversal
     from public.journal_entries as e
@@ -117,20 +117,23 @@ as $$
              when 'allocation' then d.a_number
              else d.number_text
            end as number_text_out,
+           -- A manual journal is numbered by its entry number, which sorts as a number and not as text (10 after 9).
+           case d.root_type when 'manual' then lpad((select r.entry_number::text from public.journal_entries as r where r.id = d.root_id), 20, '0') else coalesce(d.number_text, '') end as number_sort,
            case d.root_type when 'document' then 1 when 'payment' then 2 when 'allocation' then 3 else 4 end as kind_rank
     from described as d
   ),
   numbered as (
     select m.*,
-           dense_rank() over (order by m.entry_date, m.kind_rank, m.number_text_out, m.is_reversal desc, m.entry_number)::integer as seq
+           dense_rank() over (order by m.entry_date, m.kind_rank, m.number_sort, m.is_reversal desc, m.entry_number)::integer as seq
     from made as m
   )
   select 'entry:' || n.id::text, n.seq,
          case
            when n.root_type = 'document' then
-             case when g.system_role in ('debtors_control', 'creditors_control') then 999
-                  when g.system_role = 'rounding' then 910
-                  when l.vat_category is not null then 900
+             -- Every line of an entry has its own order, so the CSV is the same each time it is made.
+             case when g.system_role in ('debtors_control', 'creditors_control') then 300000 + l.line_number
+                  when g.system_role = 'rounding' then 200000 + l.line_number
+                  when l.vat_category is not null then 100000 + l.line_number
                   else 10 + l.line_number end
            else l.line_number
          end,
@@ -143,7 +146,13 @@ as $$
               when n.root_type = 'payment' then 'bank'
               else 'line'
          end,
-         case when n.is_reversal then 'Reversal: ' || l.description else l.description end,
+         -- A line may have no description of its own, and a batch line needs one, so the entry's description stands in for it.
+         case when n.is_reversal
+              then case when nullif(btrim(l.description), '') is not null then 'Reversal: ' || l.description
+                        when n.entry_description like 'Reversal: %' then n.entry_description
+                        else 'Reversal: ' || n.entry_description end
+              else coalesce(nullif(btrim(l.description), ''), n.entry_description)
+         end,
          l.debit, l.credit,
          case when n.root_type = 'allocation' then n.a_currency else cur.code end,
          case when n.root_type = 'allocation' then null else abs(l.foreign_amount)::numeric(18, 2) end,

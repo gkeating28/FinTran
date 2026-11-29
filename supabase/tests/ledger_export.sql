@@ -256,6 +256,41 @@ select pg_temp.eq('the reversal of an exported manual journal is waiting',
 select pg_temp.eq('what the entries exported agrees with the ledger', (select sum(total_debit) from public.journal_batches where organisation_id = current_setting('test.org')::uuid),
   (select sum(l.debit) from public.journal_lines l join public.journal_exports e on e.entry_id = l.entry_id where e.organisation_id = current_setting('test.org')::uuid));
 
+
+-- 7. Journals are numbered in the order they were posted, and not as text (10 after 9). A line with no description of its own
+-- takes its entry's, so the batch can be made. The lock on exported periods is off, so these can be dated in the period.
+reset role;
+update public.organisation_defaults set lock_exported = false where organisation_id = current_setting('test.org')::uuid;
+select pg_temp.act_as('owner');
+set local role authenticated;
+create function pg_temp.jl_bare(p_code text, p_debit numeric, p_credit numeric default 0) returns jsonb language sql as $$
+  select jsonb_build_object('glCodeId', pg_temp.id_of('gl_codes', p_code), 'debit', p_debit, 'credit', p_credit)
+$$;
+grant execute on function pg_temp.jl_bare(text, numeric, numeric) to authenticated;
+select public.post_manual_journal(public.save_manual_journal(pg_temp.mj('2026-11-14', jsonb_build_array(pg_temp.jl_bare('6000', n), pg_temp.jl_bare('6100', 0, n)))))
+from generate_series(1, 11) as n;
+select pg_temp.eq('manual journals are numbered in the order they were posted',
+  (select array_agg(e.entry_number order by p.journal_number)
+   from (select distinct journal_number, source_id from public.journal_preview(current_setting('test.org')::uuid, '2026-11-14') where source_ref = 'manual' and journal_date = '2026-11-14') as p
+   join public.journal_entries as e on e.id = p.source_id),
+  (select array_agg(entry_number order by entry_number) from public.journal_entries
+   where organisation_id = current_setting('test.org')::uuid and source_type = 'manual' and status = 'posted' and entry_date = '2026-11-14'));
+select pg_temp.eq('a line with no description takes its entry''s',
+  (select count(*) from public.journal_preview(current_setting('test.org')::uuid, '2026-11-14') where journal_date = '2026-11-14' and description is null)::int, 0);
+select set_config('test.batch3', public.create_journal_batch(current_setting('test.org')::uuid, '2026-11-14')::text, true);
+select pg_temp.eq('the batch with those journals was made', (select number from public.journal_batches where id = current_setting('test.batch3')::uuid), 3);
+-- The reversal of a journal whose lines have no description is still marked as one, whatever reason was typed for it.
+select public.reverse_journal((select id from public.journal_entries where organisation_id = current_setting('test.org')::uuid and source_type = 'manual'
+  and entry_date = '2026-11-14' order by entry_number limit 1), '2026-11-14', 'Typed reason');
+select pg_temp.eq('a bare reversed line says it is a reversal',
+  (select string_agg(distinct description, ',') from public.journal_preview(current_setting('test.org')::uuid, '2026-11-14') where stage = 'reversal'), 'Reversal: Typed reason');
+
+-- A document with two VAT rates puts its VAT lines in the same order each time.
+select set_config('test.two', pg_temp.doc('SI', 'ACME', jsonb_build_array(pg_temp.line(100, 'S23', '4000'), pg_temp.line(100, 'S135', '4100')), '2026-11-15')::text, true);
+select pg_temp.eq('two VAT rates give two VAT lines in a fixed order',
+  (select string_agg(account_code || ' ' || credit, '; ' order by line_number) from public.journal_preview(current_setting('test.org')::uuid, '2026-11-15') where source_id = current_setting('test.two')::uuid),
+  (select string_agg(account_code || ' ' || credit, '; ' order by line_number) from public.journal_preview(current_setting('test.org')::uuid, '2026-11-15') where source_id = current_setting('test.two')::uuid));
+
 select pg_temp.eq('the books are clean at the end', pg_temp.reconciled(), 'ok');
 
 rollback;

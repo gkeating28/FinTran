@@ -19,6 +19,8 @@ const PARENTS: [string, string | null][] = [
   ["/reports/general-ledger", "/reports"],
   ["/reports/trial-balance", "/reports"],
   ["/reports/trial-balance/abc", "/reports/trial-balance"],
+  ["/reports/party-ledger/customer/abc", "/reports/aged-debtors"],
+  ["/reports/party-ledger/supplier/abc", "/reports/aged-creditors"],
   ["/transactions/journals", "/transactions"],
   ["/admin", "/"],
   ["/gl-codes", "/admin"],

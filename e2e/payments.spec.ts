@@ -283,7 +283,11 @@ test("flow 16: an allocation on a posted receipt is removed with a reason and th
 
   // The money is on account again, so it is allocated to the second invoice.
   await typeInto(posted.getByRole("row").filter({ hasText: second }).getByRole("textbox"), first);
+  // The allocation is saved by a request. The flow waits for it to be answered, because leaving the page while it is still on
+  // its way cancels it and the second invoice is then never part paid.
+  const allocated = page.waitForResponse((response) => response.request().method() === "POST" && response.url().includes("/transactions/SRC"));
   await posted.getByRole("button", { name: "Allocate", exact: true }).click();
+  await allocated;
   await expect(posted.getByRole("alert")).toHaveCount(0);
 
   // The first invoice is open again, and the second is part paid.

@@ -4480,6 +4480,78 @@ export type Database = {
           source_ref: string
         }[]
       }
+      account_opening: {
+        Args: {
+          p_cost_centre_id?: string
+          p_department_id?: string
+          p_from: string
+          p_gl_code_id: string
+          p_organisation_id: string
+        }
+        Returns: number
+      }
+      aged_lines: {
+        Args: {
+          p_as_of: string
+          p_basis?: string
+          p_direction: string
+          p_organisation_id: string
+          p_party_key: string
+        }
+        Returns: {
+          amount: number
+          band: string
+          days: number
+          doc_date: string
+          doc_number: string
+          due_date: string | null
+          id: string
+          kind: string
+          party_name: string
+          type_code: string
+        }[]
+      }
+      aged_report: {
+        Args: { p_as_of: string; p_basis?: string; p_direction: string; p_organisation_id: string }
+        Returns: {
+          band_current: number
+          band_d30: number
+          band_d60: number
+          band_d90: number
+          band_over: number
+          on_account: number
+          party_key: string
+          party_name: string
+          total: number
+        }[]
+      }
+      party_transactions: {
+        Args: {
+          p_from: string
+          p_limit?: number
+          p_offset?: number
+          p_organisation_id: string
+          p_party_id: string
+          p_party_kind: string
+          p_to: string
+        }
+        Returns: {
+          balance: number
+          credit: number | null
+          debit: number | null
+          description: string
+          entry_date: string | null
+          entry_id: string | null
+          entry_number: number | null
+          row_kind: string
+          source_header_id: string | null
+          source_payment_id: string | null
+          source_ref: string | null
+          source_type: string | null
+          total_lines: number
+          type_code: string | null
+        }[]
+      }
       ledger_readiness: {
         Args: { p_header_id: string }
         Returns: {

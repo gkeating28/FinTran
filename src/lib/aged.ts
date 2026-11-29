@@ -87,10 +87,13 @@ export type AgedParty = {
   lines: AgedLine[];
 };
 
+/** A party's balance in bands, without the documents behind it. The database works these out, one row per party. */
+export type AgedPartySummary = Omit<AgedParty, "lines">;
+
 export type AgedReport = {
   asOf: string;
   basis: AgedBasis;
-  parties: AgedParty[];
+  parties: AgedPartySummary[];
   totals: Omit<AgedParty, "id" | "party" | "lines">;
 };
 
@@ -99,7 +102,7 @@ function cents(value: number) {
 }
 
 /** Groups the items by party and sorts each into a band by its age on the ageing date. Largest balance first. */
-export function buildAged(items: AgedItem[], asOf: string, basis: AgedBasis = "due"): AgedReport {
+export function buildAged(items: AgedItem[], asOf: string, basis: AgedBasis = "due"): Omit<AgedReport, "parties"> & { parties: AgedParty[] } {
   const byParty = new Map<string, AgedParty>();
   for (const item of items) {
     if (!Number.isFinite(item.amount) || item.amount === 0) continue;
@@ -158,6 +161,28 @@ export function buildAged(items: AgedItem[], asOf: string, basis: AgedBasis = "d
       over: cents(totals.over),
       onAccount: cents(totals.onAccount),
       total: cents(totals.total),
+    },
+  };
+}
+
+/**
+ * The report for parties the database has already banded: the totals are their sums, worked in cents so they cannot drift,
+ * and the parties stay in the order given (largest balance first).
+ */
+export function agedReportFromParties(parties: AgedPartySummary[], asOf: string, basis: AgedBasis = "due"): AgedReport {
+  const sum = (pick: (party: AgedPartySummary) => number) => parties.reduce((total, party) => total + Math.round(pick(party) * 100), 0) / 100;
+  return {
+    asOf,
+    basis,
+    parties,
+    totals: {
+      current: sum((party) => party.current),
+      d30: sum((party) => party.d30),
+      d60: sum((party) => party.d60),
+      d90: sum((party) => party.d90),
+      over: sum((party) => party.over),
+      onAccount: sum((party) => party.onAccount),
+      total: sum((party) => party.total),
     },
   };
 }
