@@ -6,6 +6,8 @@ import OptionLookup from "@/components/OptionLookup";
 import agedStyles from "@/components/AgedReport.module.css";
 import styles from "@/components/OpsPage.module.css";
 
+const ENQUIRY = "/reports/account-enquiry";
+
 type Party = { id: string; label: string };
 
 /**
@@ -18,6 +20,7 @@ export default function AccountEnquiryFilters({
   from,
   to,
   outstanding: initialOutstanding,
+  basePath,
   customers,
   suppliers,
 }: {
@@ -26,6 +29,8 @@ export default function AccountEnquiryFilters({
   from: string;
   to: string;
   outstanding: boolean;
+  /** Where the form sends its choices while the account is the one already chosen, so Back keeps going where the screen came from. */
+  basePath: string;
   customers: Party[];
   suppliers: Party[];
 }) {
@@ -34,7 +39,7 @@ export default function AccountEnquiryFilters({
   const [outstanding, setOutstanding] = useState(initialOutstanding);
 
   return (
-    <form className={`${styles.panel} ${agedStyles.filters}`} style={{ padding: "12px 14px" }} method="get" action="/reports/account-enquiry">
+    <form className={`${styles.panel} ${agedStyles.filters}`} style={{ padding: "12px 14px" }} method="get" action={kind === initialKind && party === initialParty ? basePath : ENQUIRY}>
       <label>
         Account type
         <select
@@ -81,7 +86,7 @@ export default function AccountEnquiryFilters({
         <button className={styles.primary} type="submit" disabled={!party}>
           Show
         </button>
-        <Link className={styles.quiet} href="/reports/account-enquiry">
+        <Link className={styles.quiet} href={basePath}>
           Clear
         </Link>
       </div>

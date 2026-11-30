@@ -9,7 +9,7 @@ import { PARTY_PAGE, getPartyChoices, getPartyTransactions, type PartyKind } fro
 /** The earliest date the account is read from when the opening balance date is left blank: everything ever posted. */
 const BEGINNING = "1900-01-01";
 
-export type AccountEnquiryQuery = { kind: PartyKind; party: string; from: string; to: string; outstanding: boolean; page: number };
+export type AccountEnquiryQuery = { kind: PartyKind; party: string; from: string; to: string; outstanding: boolean; page: number; basePath?: string };
 
 /**
  * A customer's or supplier's account. Chosen at the top, then either every posting to it on the debtors or creditors control
@@ -18,6 +18,7 @@ export type AccountEnquiryQuery = { kind: PartyKind; party: string; from: string
  */
 export default async function AccountEnquiry({ query }: { query: AccountEnquiryQuery }) {
   const { kind, party, outstanding } = query;
+  const basePath = query.basePath ?? "/reports/account-enquiry";
   const customer = kind === "customer";
   const today = todayInZone();
   const to = query.to || today;
@@ -38,7 +39,7 @@ export default async function AccountEnquiry({ query }: { query: AccountEnquiryQ
   const pages = account ? Math.max(Math.ceil(account.total / PARTY_PAGE), 1) : 1;
   const page = Math.min(query.page, pages);
   const link = (target: number) =>
-    `/reports/account-enquiry?${new URLSearchParams({ kind, party, ...(from ? { from } : {}), to, page: String(target) }).toString()}`;
+    `${basePath}?${new URLSearchParams({ kind, party, ...(from ? { from } : {}), to, page: String(target) }).toString()}`;
   const outstandingTotal = open ? open.lines.reduce((sum, line) => sum + line.amount, 0) : 0;
   const lede = !chosen
     ? "Choose a customer or a supplier to see everything posted to the account."
@@ -64,6 +65,7 @@ export default async function AccountEnquiry({ query }: { query: AccountEnquiryQ
         from={from}
         to={to}
         outstanding={outstanding}
+        basePath={basePath}
         customers={customers.parties.map((row) => ({ id: row.id, label: label(row) }))}
         suppliers={suppliers.parties.map((row) => ({ id: row.id, label: label(row) }))}
       />

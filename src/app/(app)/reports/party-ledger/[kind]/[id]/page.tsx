@@ -19,7 +19,7 @@ export default async function PartyLedgerPage({
   searchParams,
 }: {
   params: Promise<{ kind: string; id: string }>;
-  searchParams: Promise<{ from?: string; to?: string; page?: string }>;
+  searchParams: Promise<{ from?: string; to?: string; outstanding?: string; page?: string }>;
 }) {
   const workspace = await getWorkspace();
   if (workspace.status === "signed-out") redirect("/login");
@@ -37,7 +37,8 @@ export default async function PartyLedgerPage({
         party: id,
         from: DATE.test(query.from ?? "") ? (query.from as string) : range.from,
         to: DATE.test(query.to ?? "") ? (query.to as string) : range.to,
-        outstanding: false,
+        outstanding: query.outstanding === "1",
+        basePath: `/reports/party-ledger/${kind}/${id}`,
         page: Math.max(Number.parseInt(query.page ?? "1", 10) || 1, 1),
       }}
     />
