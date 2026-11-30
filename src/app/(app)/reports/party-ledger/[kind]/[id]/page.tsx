@@ -35,7 +35,8 @@ export default async function PartyLedgerPage({
       query={{
         kind,
         party: id,
-        from: DATE.test(query.from ?? "") ? (query.from as string) : range.from,
+        // This year so far is only the opening view. A balance date left blank in the form is kept blank, to list every posting.
+        from: query.from === undefined ? range.from : DATE.test(query.from) ? query.from : "",
         to: DATE.test(query.to ?? "") ? (query.to as string) : range.to,
         outstanding: query.outstanding === "1",
         basePath: `/reports/party-ledger/${kind}/${id}`,
