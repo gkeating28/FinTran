@@ -39,7 +39,7 @@ export default async function AccountEnquiry({ query }: { query: AccountEnquiryQ
   const pages = account ? Math.max(Math.ceil(account.total / PARTY_PAGE), 1) : 1;
   const page = Math.min(query.page, pages);
   const link = (target: number) =>
-    `${basePath}?${new URLSearchParams({ kind, party, ...(from ? { from } : {}), to, page: String(target) }).toString()}`;
+    `${basePath}?${new URLSearchParams({ kind, party, from, to, page: String(target) }).toString()}`;
   const outstandingTotal = open ? open.lines.reduce((sum, line) => sum + line.amount, 0) : 0;
   const lede = !chosen
     ? "Choose a customer or a supplier to see everything posted to the account."
