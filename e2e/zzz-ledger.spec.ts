@@ -257,7 +257,7 @@ test("flow 46: the account enquiry shows a supplier's postings with a closing ba
   await expect(page.getByRole("heading", { name: "Account enquiry" })).toBeVisible();
   await page.getByLabel("Account type").selectOption("supplier");
   await page.locator('[data-lookup="party"] button').first().click();
-  await page.getByRole("searchbox", { name: "Search supplier" }).fill("VOD");
+  await page.getByRole("textbox", { name: "Search supplier" }).fill("VOD");
   await page.getByRole("option", { name: /Vodafone/ }).first().click();
   await page.getByRole("button", { name: "Show", exact: true }).click();
   await page.waitForURL((url) => url.pathname === "/reports/account-enquiry" && url.searchParams.has("party"));
