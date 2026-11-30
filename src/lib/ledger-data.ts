@@ -300,6 +300,16 @@ export type PartyLine = {
 
 export const PARTY_PAGE = 200;
 
+/** Every customer or supplier of the organisation, by code, for choosing the account to look at. */
+export async function getPartyChoices(kind: PartyKind): Promise<{ parties: Named[]; error: string | null }> {
+  const organisationId = await getOrganisationScope();
+  if (!organisationId) return { parties: [], error: null };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from(kind === "customer" ? "customers" : "suppliers").select("id, code, name").eq("organisation_id", organisationId).order("code");
+  if (error) return { parties: [], error: "The list could not be loaded." };
+  return { parties: (data ?? []).map((row) => ({ id: row.id, code: row.code, description: row.name })), error: null };
+}
+
 /**
  * One customer's or supplier's account for a range: the balance brought forward, then one page of lines with a running balance.
  * The balance runs over the whole range, so any page starts from the right figure. Owners and admins only.

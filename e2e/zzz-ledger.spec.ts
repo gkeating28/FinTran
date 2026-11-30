@@ -248,3 +248,40 @@ test("flow 45: the GL code screen shows the role, Active and the external fields
     await expect(admin.getByRole("button", { name: /^Switch to/ })).toHaveCount(0);
   });
 });
+
+test("flow 46: the account enquiry shows a supplier's postings with a closing balance, or only what is outstanding, and a member is sent home", async ({ browser, page }) => {
+  test.setTimeout(120_000);
+  await signIn(page, "owner");
+  // Flow 27 posted a purchase invoice of 4.10 to Vodafone, which nothing has paid.
+  await page.goto("/reports/account-enquiry");
+  await expect(page.getByRole("heading", { name: "Account enquiry" })).toBeVisible();
+  await page.getByLabel("Account type").selectOption("supplier");
+  await page.locator('[data-lookup="party"] button').first().click();
+  await page.getByRole("searchbox", { name: "Search supplier" }).fill("VOD");
+  await page.getByRole("option", { name: /Vodafone/ }).first().click();
+  await page.getByRole("button", { name: "Show", exact: true }).click();
+  await page.waitForURL((url) => url.pathname === "/reports/account-enquiry" && url.searchParams.has("party"));
+  await expect(page.getByTestId("party-closing")).toBeVisible();
+  await expect(page.locator("tbody tr").filter({ hasText: "4.10" }).first()).toBeVisible();
+
+  // A balance date later than the posting leaves it in the balance brought forward.
+  const enquiry = new URL(page.url());
+  const withParams = (changes: Record<string, string>) => {
+    const next = new URL(enquiry);
+    for (const [key, value] of Object.entries(changes)) next.searchParams.set(key, value);
+    return `${next.pathname}${next.search}`;
+  };
+  await page.goto(withParams({ from: "2999-01-01", to: "2999-12-31" }));
+  await expect(page.getByText("Balance brought forward")).toBeVisible();
+
+  // Outstanding items only lists the unsettled documents and totals them.
+  await page.goto(withParams({ outstanding: "1" }));
+  await expect(page.getByTestId("party-outstanding")).toBeVisible();
+  await expect(page.locator("tbody tr").filter({ hasText: "4.10" }).first()).toBeVisible();
+
+  // The accounts are for owners and admins.
+  await as(browser, "member", async (member) => {
+    await member.goto("/reports/account-enquiry");
+    await member.waitForURL((url) => url.pathname === "/");
+  });
+});
