@@ -64,6 +64,7 @@ export default function AccountEnquiryResult({
   const region = useRegion();
   const date = (value: string | null) => formatDate(value, region);
   const form = customer ? "customer-account" : "supplier-account";
+  const complete = total <= lines.length;
 
   if (mode === "outstanding") {
     return (
@@ -128,14 +129,18 @@ export default function AccountEnquiryResult({
             <dd>{money(opening)}</dd>
           </div>
         ) : null}
-        <div>
-          <dt>Debits</dt>
-          <dd>{money(sum(lines.map((line) => line.debit)))}</dd>
-        </div>
-        <div>
-          <dt>Credits</dt>
-          <dd>{money(sum(lines.map((line) => line.credit)))}</dd>
-        </div>
+        {complete ? (
+          <>
+            <div>
+              <dt>Debits</dt>
+              <dd>{money(sum(lines.map((line) => line.debit)))}</dd>
+            </div>
+            <div>
+              <dt>Credits</dt>
+              <dd>{money(sum(lines.map((line) => line.credit)))}</dd>
+            </div>
+          </>
+        ) : null}
         <div className={agedStyles.total}>
           <dt>Closing balance</dt>
           <dd data-testid="party-closing">{money(closing)}</dd>
@@ -143,7 +148,7 @@ export default function AccountEnquiryResult({
       </dl>
       {total > lines.length ? (
         <p className={styles.panelMeta}>
-          Showing the first {lines.length} of {total} postings. Narrow the dates to see the rest.
+          Showing the first {lines.length} of {total} postings, so the debit and credit totals are left out. The closing balance is for the whole range. Narrow the dates to see the rest.
         </p>
       ) : null}
       <DataGrid
@@ -215,7 +220,7 @@ export default function AccountEnquiryResult({
         ]}
         footer={(shown) => (
           <tr>
-            <td colSpan={5}>{shown.length === lines.length ? "Total" : `Total of ${shown.length} shown`}</td>
+            <td colSpan={5}>{complete && shown.length === lines.length ? "Total" : `Total of ${shown.length} shown`}</td>
             <td className={`${styles.mono} ${styles.numeric}`}>{money(sum(shown.map((row) => row.debit)))}</td>
             <td className={`${styles.mono} ${styles.numeric}`}>{money(sum(shown.map((row) => row.credit)))}</td>
             <td />

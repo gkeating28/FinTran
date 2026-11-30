@@ -3,7 +3,7 @@ import AccountEnquiryResult from "@/components/AccountEnquiryResult";
 import styles from "@/components/OpsPage.module.css";
 import { getAgedLines } from "@/lib/aged-data";
 import { todayInZone } from "@/lib/dates";
-import { getPartyChoices, getPartyTransactions, type PartyKind } from "@/lib/ledger-data";
+import { PARTY_PAGE, getPartyChoices, getPartyTransactions, type PartyKind } from "@/lib/ledger-data";
 
 /** The earliest date the account is read from when the opening balance date is left blank: everything ever posted. */
 const BEGINNING = "1900-01-01";
@@ -28,12 +28,17 @@ export default async function AccountEnquiry({ query }: { query: AccountEnquiryQ
   const chosen = choices.find((row) => row.id === party) ?? null;
   const choiceError = customers.error ?? suppliers.error;
 
-  const account = chosen && !outstanding ? await getPartyTransactions(kind, chosen.id, { from: from || BEGINNING, to }, 1) : null;
+  const range = { from: from || BEGINNING, to };
+  const account = chosen && !outstanding ? await getPartyTransactions(kind, chosen.id, range, 1) : null;
+  // A range longer than one read shows the first postings, but its closing balance is on the last one, so that is read as well.
+  const truncated = account !== null && account.total > account.lines.length;
+  const final = chosen && truncated ? await getPartyTransactions(kind, chosen.id, range, Math.ceil(account.total / PARTY_PAGE)) : null;
   const open = chosen && outstanding ? await getAgedLines(customer ? "Sales" : "Purchases", chosen.id, today) : null;
-  const error = choiceError ?? account?.error ?? open?.error ?? null;
+  const error = choiceError ?? account?.error ?? final?.error ?? open?.error ?? null;
 
   const label = (row: { code: string; description: string }) => `${row.code} ${row.description}`;
-  const last = account ? (account.lines.length > 0 ? account.lines[account.lines.length - 1].balance : account.opening) : 0;
+  const source = final && final.lines.length > 0 ? final : account;
+  const last = source ? (source.lines.length > 0 ? source.lines[source.lines.length - 1].balance : source.opening) : 0;
   const lede = !chosen
     ? "Choose a customer or a supplier to see everything posted to the account."
     : outstanding
