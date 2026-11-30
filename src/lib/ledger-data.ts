@@ -298,7 +298,8 @@ export type PartyLine = {
   balance: number;
 };
 
-export const PARTY_PAGE = 200;
+/** The most lines of one account the enquiry reads at once. The grid pages them itself, and the balance runs over the whole range. */
+export const PARTY_PAGE = 2000;
 
 /** Every customer or supplier of the organisation, by code, for choosing the account to look at. */
 export async function getPartyChoices(kind: PartyKind): Promise<{ parties: Named[]; error: string | null }> {
