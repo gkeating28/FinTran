@@ -1,10 +1,9 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import AccountLedgerResult from "@/components/AccountLedgerResult";
 import styles from "@/components/OpsPage.module.css";
 import { getWorkspace } from "@/lib/data";
 import { todayInZone } from "@/lib/dates";
-import { formatMoney } from "@/lib/documents";
-import { drCr, yearToDate } from "@/lib/ledger";
+import { yearToDate } from "@/lib/ledger";
 import { getAccountEnquiry } from "@/lib/ledger-data";
 import { canManage } from "@/lib/types";
 
@@ -53,48 +52,23 @@ export default async function AccountEnquiryPage({
           {enquiry.error}
         </p>
       ) : null}
-      <div className={styles.tableScroll}>
-        <table className={styles.table} aria-label="Account enquiry">
-          <thead>
-            <tr>
-              <th>No.</th>
-              <th>Date</th>
-              <th>Reference</th>
-              <th>Description</th>
-              <th className={styles.numeric}>Debit</th>
-              <th className={styles.numeric}>Credit</th>
-              <th className={styles.numeric}>Balance</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td colSpan={6}>Opening balance</td>
-              <td className={`${styles.mono} ${styles.numeric}`}>{drCr(Math.round(enquiry.opening * 100))}</td>
-            </tr>
-            {enquiry.lines.map((line) => (
-              <tr key={line.id}>
-                <td className={styles.mono}>
-                  <Link href={`/reports/general-ledger?open=${line.entryId}`}>{line.number}</Link>
-                </td>
-                <td className={styles.mono}>{line.date}</td>
-                <td className={styles.mono}>{line.sourceRef}</td>
-                <td>{line.description}</td>
-                <td className={`${styles.mono} ${styles.numeric}`}>{line.debit ? formatMoney(line.debit) : ""}</td>
-                <td className={`${styles.mono} ${styles.numeric}`}>{line.credit ? formatMoney(line.credit) : ""}</td>
-                <td className={`${styles.mono} ${styles.numeric}`}>{drCr(Math.round(line.balance * 100))}</td>
-              </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr>
-              <td colSpan={6}>Closing balance</td>
-              <td className={`${styles.mono} ${styles.numeric}`} data-testid="enquiry-closing">
-                {drCr(Math.round(closing * 100))}
-              </td>
-            </tr>
-          </tfoot>
-        </table>
-      </div>
+      {enquiry.account ? (
+        <AccountLedgerResult
+          lines={enquiry.lines.map((line) => ({
+            id: line.id,
+            entryId: line.entryId,
+            number: line.number,
+            date: line.date,
+            reference: line.sourceRef,
+            description: line.description,
+            debit: line.debit,
+            credit: line.credit,
+            balance: line.balance,
+          }))}
+          opening={enquiry.opening}
+          closing={closing}
+        />
+      ) : null}
     </section>
   );
 }

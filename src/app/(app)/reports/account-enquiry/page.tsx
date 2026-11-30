@@ -12,7 +12,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export default async function AccountEnquiryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ kind?: string; party?: string; from?: string; to?: string; outstanding?: string; page?: string }>;
+  searchParams: Promise<{ kind?: string; party?: string; from?: string; to?: string; outstanding?: string }>;
 }) {
   const workspace = await getWorkspace();
   if (workspace.status === "signed-out") redirect("/login");
@@ -28,7 +28,6 @@ export default async function AccountEnquiryPage({
         from: DATE.test(query.from ?? "") ? (query.from as string) : "",
         to: DATE.test(query.to ?? "") ? (query.to as string) : "",
         outstanding: query.outstanding === "1",
-        page: Math.max(Number.parseInt(query.page ?? "1", 10) || 1, 1),
       }}
     />
   );

@@ -90,6 +90,11 @@ export default function AccountEnquiryFilters({
           Clear
         </Link>
       </div>
+      <p className={agedStyles.hint}>
+        {outstanding
+          ? "Outstanding items are as they stand today. They are the unsettled invoices and credit notes and the payments not yet applied."
+          : "Leave Balance from blank to list every posting. The balance is what is owed, so a customer's debits add to it and a supplier's credits do."}
+      </p>
     </form>
   );
 }
