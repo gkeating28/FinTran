@@ -17,6 +17,7 @@ const PAGE_LABELS: Record<string, string> = {
   "/reports": "Reports",
   "/reports/aged-debtors": "Aged debtors",
   "/reports/aged-creditors": "Aged creditors",
+  "/reports/account-enquiry": "Account enquiry",
   "/customers": "Customers",
   "/suppliers": "Suppliers",
   "/admin": "Admin",

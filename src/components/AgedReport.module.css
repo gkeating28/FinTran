@@ -33,6 +33,22 @@
   box-shadow: 0 0 0 3px var(--color-accent-soft);
 }
 
+.filters .lookupField {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 260px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.filters .checkField {
+  flex-direction: row;
+  align-items: center;
+  height: var(--control-height);
+}
+
 .filters .hint {
   margin: 0;
   max-width: 46ch;

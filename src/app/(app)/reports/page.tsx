@@ -16,6 +16,7 @@ const REPORTS = [
 // The general ledger and trial balance read the ledger, which is for owners and admins.
 const MANAGER_REPORTS = [
   { href: "/reports/general-ledger", label: "General Ledger", meta: "Every posting, with its source and the accounts it touched" },
+  { href: "/reports/account-enquiry", label: "Account enquiry", meta: "A customer or supplier account, every posting or only what is outstanding" },
   { href: "/reports/trial-balance", label: "Trial balance", meta: "Every account's balance, and whether the ledger agrees" },
 ];
 
